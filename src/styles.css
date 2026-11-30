@@ -61,6 +61,9 @@ button { cursor: pointer; }
 .user-chip { display: flex; align-items: center; gap: 10px; padding: 12px 10px 0; border-top: 1px solid var(--line); }
 button.user-chip { width: 100%; border-width: 1px 0 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .button.danger { border-color: #b42318; background: #b42318; color: #fff; }
+.field.amc-extra { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.field.amc-extra .button { flex: 1 1 160px; }
+.button.secondary.danger-text { color: #b42318; }
 .avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #dcece4; color: var(--teal-dark); font-size: 11px; font-weight: 700; }
 .user-name { font-size: 12px; font-weight: 700; }
 .user-role { margin-top: 3px; color: var(--muted); font-size: 10px; }
@@ -211,6 +214,7 @@ td strong { color: #364640; font-size: 10px; font-weight: 700; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .price-toggle { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; color: #5d6c65; font-size: 10px; }
 .price-toggle input { accent-color: var(--teal); }
+.field .price-toggle input { width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; }
 .line-item { display: grid; grid-template-columns: minmax(0, 1fr) 70px 95px 80px 28px; align-items: end; gap: 8px; margin-bottom: 9px; }
 .line-item .field { gap: 4px; }
 .line-item .field label { font-size: 9px; }
@@ -235,7 +239,7 @@ td strong { color: #364640; font-size: 10px; font-weight: 700; }
   .brand, .nav-label, .side-bottom { display: none; }
   .nav { height: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; overflow: hidden; }
   .nav-item { height: 54px; flex-direction: column; justify-content: center; gap: 3px; padding: 3px 2px; border-radius: 6px; font-size: 10px; }
-  .nav-item[data-view="catalog"], .nav-item[data-view="accounts"], .nav-item[data-view="feedback"] { display: none; }
+  .nav-item[data-view="catalog"], .nav-item[data-view="amc"], .nav-item[data-view="purchases"], .nav-item[data-view="accounts"], .nav-item[data-view="feedback"] { display: none; }
   .nav-more { display: flex; }
   .nav-item svg { width: 17px; height: 17px; }
   .nav-count { display: none; }
