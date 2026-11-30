@@ -4,6 +4,7 @@ import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, produc
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
 import { catalog, catalogItem } from './catalog.js';
+import { parsePriceList, priceListTemplate } from './price-import.js';
 import { addMonths, amcActive, amcRenewal, amcRenewals, firstServiceDate, monthReport, purchaseTotals, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
@@ -107,10 +108,12 @@ function languagePicker(id) {
 function renderAuth(mode = 'sign-in', message = '') {
   appShell.hidden = true;
   authRoot.hidden = false;
-  authRoot.className = 'auth-screen';
   const creating = mode === 'sign-up';
-  authRoot.innerHTML = `<section class="auth-card">${authBrand()}<h1>${creating ? t('Create your workspace') : t('Welcome back')}</h1><p>${creating ? t('Set up the owner account for your business.') : t('Sign in to your business workspace.')}</p>${message ? `<div class="auth-message" role="status">${esc(message)}</div>` : ''}${googleWebClientId ? `<button class="button secondary google-button" type="button" data-google-sign-in>${icons.google} ${t('Continue with Google')}</button><div class="auth-divider"><span>${t('or use email')}</span></div>` : ''}<form class="auth-form" id="auth-form">${creating ? `<div class="field"><label for="auth-full-name">${t('Your name')}</label><input id="auth-full-name" name="full_name" autocomplete="name" required maxlength="160"></div><div class="field"><label for="auth-phone">${t('Phone number')}</label><div class="phone-row"><input name="country_code" aria-label="${t('Country code')}" inputmode="tel" maxlength="5" value="+91"><input id="auth-phone" name="phone" type="tel" autocomplete="tel" required inputmode="tel" maxlength="18" placeholder="98480 12345"></div></div><div class="field"><label for="auth-organization">${t('Business name')}</label><input id="auth-organization" name="organization_name" required maxlength="160"></div><div class="field"><label for="auth-gstin">${t('Business GSTIN (optional)')}</label><input id="auth-gstin" name="gstin" maxlength="15" autocomplete="off"></div>` : ''}<div class="field"><label for="auth-email">${t('Email')}</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="auth-password">${t('Password')}</label><input id="auth-password" name="password" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}" minlength="8" required></div><button class="button" type="submit">${creating ? t('Create account') : t('Sign in')}</button></form><button class="auth-switch" type="button" data-auth-mode="${creating ? 'sign-in' : 'sign-up'}">${creating ? t('Already have an account? Sign in') : t('New business? Create an account')}</button>${creating ? `<p class="auth-footnote">${t('By creating an account you agree to the {terms} and {privacy}.', { terms: `<a href="./terms.html" target="_blank" rel="noopener">${t('terms of service')}</a>`, privacy: `<a href="./privacy.html" target="_blank" rel="noopener">${t('privacy policy')}</a>` })}</p>` : `<button class="auth-switch" type="button" data-reset-password>${t('Forgot password?')}</button>`}<p class="auth-footnote">${t('Invited technicians, shops, and customers: open the invitation email from your business to set your password, then sign in here.')}</p><div class="field auth-language">${languagePicker('auth-language')}</div></section>`;
+  authRoot.className = 'auth-screen landing';
+  const card = `<section class="auth-card" id="auth-card"><h1 class="auth-title">${creating ? t('Create your workspace') : t('Welcome back')}</h1><p>${creating ? t('Set up the owner account for your business.') : t('Sign in to your business workspace.')}</p>${message ? `<div class="auth-message" role="status">${esc(message)}</div>` : ''}${googleWebClientId ? `<button class="button secondary google-button" type="button" data-google-sign-in>${icons.google} ${t('Continue with Google')}</button><div class="auth-divider"><span>${t('or use email')}</span></div>` : ''}<form class="auth-form" id="auth-form">${creating ? `<div class="field"><label for="auth-full-name">${t('Your name')}</label><input id="auth-full-name" name="full_name" autocomplete="name" required maxlength="160"></div><div class="field"><label for="auth-phone">${t('Phone number')}</label><div class="phone-row"><input name="country_code" aria-label="${t('Country code')}" inputmode="tel" maxlength="5" value="+91"><input id="auth-phone" name="phone" type="tel" autocomplete="tel" required inputmode="tel" maxlength="18" placeholder="98480 12345"></div></div><div class="field"><label for="auth-organization">${t('Business name')}</label><input id="auth-organization" name="organization_name" required maxlength="160"></div><div class="field"><label for="auth-gstin">${t('Business GSTIN (optional)')}</label><input id="auth-gstin" name="gstin" maxlength="15" autocomplete="off"></div>` : ''}<div class="field"><label for="auth-email">${t('Email')}</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="auth-password">${t('Password')}</label><input id="auth-password" name="password" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}" minlength="8" required></div><button class="button" type="submit">${creating ? t('Create account') : t('Sign in')}</button></form><button class="auth-switch" type="button" data-auth-mode="${creating ? 'sign-in' : 'sign-up'}">${creating ? t('Already have an account? Sign in') : t('New business? Create an account')}</button>${creating ? `<p class="auth-footnote">${t('By creating an account you agree to the {terms} and {privacy}.', { terms: `<a href="./terms.html" target="_blank" rel="noopener">${t('terms of service')}</a>`, privacy: `<a href="./privacy.html" target="_blank" rel="noopener">${t('privacy policy')}</a>` })}</p>` : `<button class="auth-switch" type="button" data-reset-password>${t('Forgot password?')}</button>`}<p class="auth-footnote">${t('Invited technicians, shops, and customers: open the invitation email from your business to set your password, then sign in here.')}</p><div class="field auth-language">${languagePicker('auth-language')}</div></section>`;
+  authRoot.innerHTML = landingPage(card);
   authRoot.querySelector('[data-auth-mode]').addEventListener('click', event => renderAuth(event.currentTarget.dataset.authMode));
+  authRoot.querySelector('[data-start-trial]').addEventListener('click', () => { renderAuth('sign-up'); document.getElementById('auth-card').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   authRoot.querySelector('[data-reset-password]')?.addEventListener('click', () => renderPasswordResetRequest());
   authRoot.querySelector('[data-google-sign-in]')?.addEventListener('click', async event => {
     event.currentTarget.disabled = true;
@@ -178,6 +181,25 @@ async function signInWithGoogle() {
 // Email links return to the page they were requested from.
 function webRedirectOption(name) {
   return { [name]: window.location.origin + window.location.pathname };
+}
+// The public front page: what TiruFix does, screenshots and pricing, with the sign-in or sign-up
+// card at the top so returning users sign in straight away.
+function landingPage(card) {
+  const features = [
+    [icons.invoice, t('GST invoices and quotations'), t('Bills with HSN, CGST and SGST or IGST, and a UPI QR code to pay. Share them as PDF on WhatsApp.')],
+    [icons.service, t('Service jobs'), t('Schedule visits, assign technicians and follow every job until it is done.')],
+    [icons.calendar, t('Reminders that bring money in'), t('Service due, pending payments and AMC renewals, each with a ready WhatsApp message.')],
+    [icons.product, t('Ready product catalogue'), t('550+ appliances and spare parts with HSN and GST filled in. Import your own price list from Excel.')],
+    [icons.download, t('Stock and purchases'), t('Stock goes down when you sell and up when you enter a supplier bill.')],
+    [icons.person, t('Reports for your accountant'), t('Monthly sales, GST and GSTR-1 files in the GST offline tool format.')]
+  ];
+  const shots = [['1-overview', t('Your whole business, one screen.')], ['2-reminders', t('Never miss a service or payment.')], ['4-invoice', t('GST bills with a UPI QR.')], ['6-report', t('Know your month in numbers.')]];
+  return `<header class="landing-top"><div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div><nav class="landing-links"><a href="#landing-pricing">${t('Pricing')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Android app')}</a></nav></header>
+    <section class="landing-hero"><div class="landing-copy"><div class="eyebrow">${t('For appliance, RO and AC dealers')}</div><h2>${t('GST bills, service jobs and stock in one app')}</h2><p>${t('TiruFix helps dealers and service businesses bill faster, remind customers on WhatsApp and never lose track of a service visit.')}</p><ul class="landing-points"><li>${t('7 days free. No card needed.')}</li><li>${t('Works on Android phones and on the web.')}</li><li>${t('In English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ and മലയാളം.')}</li></ul></div>${card}</section>
+    <section class="landing-section"><h2>${t('Everything a dealer needs')}</h2><div class="landing-features">${features.map(([icon, title, text]) => `<div class="landing-feature"><span class="metric-icon">${icon}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`).join('')}</div></section>
+    <section class="landing-section"><h2>${t('See it in action')}</h2><div class="landing-shots">${shots.map(([file, alt]) => `<img src="./landing/${file}.jpg" alt="${esc(alt)}" width="432" height="768" loading="lazy">`).join('')}</div></section>
+    <section class="landing-section" id="landing-pricing"><h2>${t('Simple pricing')}</h2><p class="landing-note">${t('One plan with every feature. Your technicians, shops and customers are included.')}</p><div class="landing-prices"><div class="landing-price"><span>${t('Monthly')}</span><strong>${t(planPrices.monthly)}</strong></div><div class="landing-price best"><span>${t('Yearly')}</span><strong>${t(planPrices.yearly)}</strong><small>${t('About two months free')}</small></div></div><button class="button landing-cta" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></section>
+    <footer class="landing-footer"><a href="./pricing.html">${t('Pricing')}</a><a href="./privacy.html">${t('Privacy policy')}</a><a href="./terms.html">${t('Terms of service')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Get it on Google Play')}</a></footer>`;
 }
 function authBrand() {
   return `<div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div>`;
@@ -887,7 +909,7 @@ function renderCatalog() {
   if (!types.some(([key]) => key === catalogType)) catalogType = 'all';
   const products = inTab.filter(item => catalogType === 'all' || applianceGroup(item) === catalogType);
   const tier = esc(t(roleView));
-  page.innerHTML = `${pageHead(t('Products & pricing'), t('Product catalogue'), t('Appliances, accessories and spares · prices shown for {tier} access', { tier }), owner || platformAdmin ? `<div class="head-actions">${platformAdmin ? '<button class="button secondary" data-action="open-photo-library">Catalogue photos</button>' : ''}${owner ? `<button class="button" data-action="new-product">${icons.plus} ${t('Add product')}</button>` : ''}</div>` : '')}
+  page.innerHTML = `${pageHead(t('Products & pricing'), t('Product catalogue'), t('Appliances, accessories and spares · prices shown for {tier} access', { tier }), owner || platformAdmin ? `<div class="head-actions">${platformAdmin ? '<button class="button secondary" data-action="open-photo-library">Catalogue photos</button>' : ''}${owner ? `<button class="button secondary" data-action="import-price-list">${icons.download} ${t('Import price list')}</button><button class="button" data-action="new-product">${icons.plus} ${t('Add product')}</button>` : ''}</div>` : '')}
     <div class="notice">${owner ? t('Previewing {tier} pricing. Each signed-in role can only retrieve its own price tier.', { tier: `<strong>${tier}</strong>` }) : t('Showing the {tier} prices assigned to your account.', { tier: `<strong>${tier}</strong>` })}</div>
     <section class="panel" style="margin-bottom:15px"><div class="tabs">${tabs.map(tab => `<button class="tab ${catalogTab === tab ? 'active' : ''}" data-catalog-tab="${tab}">${t(tab)}</button>`).join('')}</div>${types.length > 1 ? `<div class="tabs type-tabs" aria-label="${esc(t('Type'))}">${[['all', 'All types'], ...types].map(([key, label]) => `<button class="tab ${catalogType === key ? 'active' : ''}" data-catalog-type="${key}">${esc(t(label))}</button>`).join('')}</div>` : ''}</section>
     <div class="product-grid">${products.length ? products.map((item, index) => `<article class="product"><div class="product-top"><div class="product-art ${productPhotoLink(item) ? 'photo' : index % 3 === 1 ? 'blue' : index % 3 === 2 ? 'gold' : ''}">${productArt(item)}</div><span class="category">${esc(t(item.category))}</span></div><div class="product-info"><h3>${esc(item.name)}</h3><p>${esc(item.description)}</p><div class="product-price"><div><span>${t('{tier} price', { tier })}</span><strong>${money(price(item))}</strong></div>${owner || profile.role === 'technician' ? `<span>${esc(t('{count} in stock', { count: item.stock }))}</span>` : ''}</div>${owner ? `<div class="price-other"><span>${t('Customer')} <b>${money(item.customer)}</b></span><span>${t('Tech')} <b>${money(item.technician)}</b></span><span>${t('Shop')} <b>${money(item.shop)}</b></span></div>` : ''}</div></article>`).join('') : `<div class="empty">${t('No products in this category.')}</div>`}</div>`;
@@ -1203,9 +1225,48 @@ function openSaleForm(type = 'Quotation') {
     row.querySelector('.remove-line').addEventListener('click', () => { if (modal.querySelectorAll('.line-item').length > 1) { row.remove(); updateTotal(); } });
   };
   bindRow(modal.querySelector('.line-item'));
+  // The title follows the chosen document type.
+  modal.querySelector('#docType').addEventListener('change', event => { modal.querySelector('.modal-head h2').textContent = event.target.value === 'Invoice' ? t('New invoice') : t('New quotation'); });
   modal.querySelector('#gst-check').addEventListener('change', updateTotal);
   modal.querySelector('#add-line').addEventListener('click', () => { const row = document.createElement('div'); row.className = 'line-item'; row.innerHTML = lineItem; modal.querySelector('#line-items').append(row); bindRow(row); updateTotal(); });
   updateTotal();
+}
+// Adds or updates many products at once from the dealer's price list: pasted from Excel or a CSV
+// file. Shows what will happen before anything is saved.
+function openImportForm() {
+  if (profile.role !== 'owner') return;
+  if (planBlocked()) return;
+  let result = { products: [], errors: [] };
+  const reasons = { name: t('no product name'), price: t('no valid customer price'), gst: t('GST must be 0 to 100') };
+  showModal(t('Import price list'), t('Add many products at once from Excel or a CSV file'), `<ol class="import-steps"><li>${t('Put your products in Excel with columns like Name, HSN, GST %, Customer price, Technician price, Shop price, Stock.')} <button type="button" class="link-button" data-download-template>${t('Download the template')}</button></li><li>${t('Select the rows in Excel (with the heading row), copy, and paste below. Or choose a CSV file.')}</li></ol><div class="field full"><label for="import-text">${t('Paste from Excel')}</label><textarea id="import-text" rows="7" placeholder="Name&#9;Customer price&#9;Stock"></textarea></div><div class="field full"><label for="import-file">${t('Or choose a CSV file')}</label><input id="import-file" type="file" accept=".csv,.txt,text/csv,text/plain"></div><div id="import-preview" class="import-preview"></div>`, t('Import products'), async () => {
+    if (!result.products.length) throw new Error(t('Nothing to import yet. Paste your price list or choose a file.'));
+    const items = result.products.map(entry => entry.product);
+    for (let start = 0; start < items.length; start += 200) await save('products', items.slice(start, start + 200));
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render();
+    toast(t('{added} products added, {updated} updated', { added: result.products.filter(entry => !entry.update).length, updated: result.products.filter(entry => entry.update).length }));
+  }, true);
+  const modal = document.getElementById('modal-root');
+  const submit = modal.querySelector('[type="submit"]');
+  const preview = text => {
+    result = parsePriceList(text, { existing: data.products, catalogItem, newId: () => `P-${crypto.randomUUID().slice(0, 8).toUpperCase()}` });
+    const added = result.products.filter(entry => !entry.update).length;
+    const updated = result.products.length - added;
+    submit.disabled = !result.products.length;
+    submit.textContent = result.products.length ? t('Import {count} products', { count: result.products.length }) : t('Import products');
+    modal.querySelector('#import-preview').innerHTML = !text.trim() ? '' : `<p class="import-summary"><strong>${esc(t('{added} new, {updated} to update', { added, updated }))}</strong>${result.errors.length ? ` · <span class="late">${esc(t('{count} rows skipped', { count: result.errors.length }))}</span>` : ''}</p>${result.errors.length ? `<ul class="import-errors">${result.errors.slice(0, 6).map(error => `<li>${esc(t('Row {line}: {reason}', { line: error.line, reason: reasons[error.reason] }))}</li>`).join('')}</ul>` : ''}${result.products.length ? `<div class="table-scroll"><table><thead><tr><th>${t('Product')}</th><th>HSN</th><th>${t('GST')}</th><th>${t('Customer')}</th><th>${t('Technician')}</th><th>${t('Shop')}</th><th>${t('Stock')}</th></tr></thead><tbody>${result.products.slice(0, 50).map(({ product: item, update }) => `<tr><td><strong>${esc(item.name)}</strong> <span class="status ${update ? 'sent' : ''}">${update ? t('Update') : t('New')}</span></td><td>${esc(item.hsn || '—')}</td><td>${item.gst}%</td><td>${money(item.customer)}</td><td>${money(item.technician)}</td><td>${money(item.shop)}</td><td>${item.stock}</td></tr>`).join('')}</tbody></table></div>${result.products.length > 50 ? `<p class="panel-note">${esc(t('and {count} more', { count: result.products.length - 50 }))}</p>` : ''}` : ''}`;
+  };
+  submit.disabled = true;
+  const textarea = modal.querySelector('#import-text');
+  textarea.addEventListener('input', () => preview(textarea.value));
+  modal.querySelector('#import-file').addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast(t('That file is too large. Keep it under 2 MB.')); return; }
+    textarea.value = await file.text();
+    preview(textarea.value);
+  });
+  modal.querySelector('[data-download-template]').addEventListener('click', () => downloadText({ name: 'tirufix-price-list.csv', text: priceListTemplate }));
 }
 // Seller, buyer and tax for a document, as it was issued.
 function documentDetails(doc) {
@@ -1307,6 +1368,7 @@ document.addEventListener('click', event => {
   if (serviceFor) openJobForm(null, { customerId: serviceFor, type: 'Service / cleaning' });
   if (action === 'new-sale') openSaleForm();
   if (action === 'new-product') openProductForm();
+  if (action === 'import-price-list') openImportForm();
   if (action === 'new-amc') openAmcForm();
   if (action === 'new-purchase') openPurchaseForm();
   const amcEdit = event.target.closest('[data-edit-amc]')?.dataset.editAmc;
