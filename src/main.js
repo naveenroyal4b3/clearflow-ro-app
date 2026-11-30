@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, isSample, addSampleData, removeSampleData } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, isSample, addSampleData, removeSampleData, createPurchaseBill, deletePurchaseBill } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
 import { catalog, catalogItem } from './catalog.js';
-import { firstServiceDate, monthReport, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
+import { addMonths, amcActive, amcRenewal, amcRenewals, firstServiceDate, monthReport, purchaseTotals, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
@@ -46,8 +46,8 @@ msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
-const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [] };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = environment.VITE_SUPABASE_ANON_KEY || '';
@@ -79,6 +79,7 @@ let profile = null;
 let organization = null;
 let view = 'overview';
 let salesTab = 'All documents';
+let amcFilter = 'Running';
 let catalogTab = 'All products';
 let catalogType = 'all';
 let searchQuery = '';
@@ -327,7 +328,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -477,6 +478,8 @@ function render() {
   if (view === 'jobs') renderJobs();
   if (view === 'sales') renderSales();
   if (view === 'catalog') renderCatalog();
+  if (view === 'amc') renderAmc();
+  if (view === 'purchases') renderPurchases();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -558,8 +561,14 @@ function reminderPanels() {
     const when = daysOverdue > 0 ? t('{count} days overdue', { count: daysOverdue }) : t('Due {date}', { date: shortDate(doc.due || doc.date) });
     return `<div class="reminder-row"><div><strong>${esc(name)}</strong><span class="${daysOverdue > 0 ? 'late' : ''}">${esc(`${doc.id} · ${money(amount)} · ${when}`)}</span></div><div class="reminder-actions">${person ? whatsappButton(person.phone, message, t('Send payment reminder')) : ''}</div></div>`;
   }).join('');
+  const renewals = amcRenewals(data.amc || [], today);
+  const amcRows = renewals.slice(0, 8).map(({ contract, daysLeft }) => {
+    const person = data.customers.find(item => item.id === contract.customerId);
+    const when = daysLeft < 0 ? t('Ended {date}', { date: shortDate(contract.end) }) : t('Ends {date}', { date: shortDate(contract.end) });
+    return `<div class="reminder-row"><div><strong>${esc(person?.name || t('Customer'))}</strong><span class="${daysLeft < 0 ? 'late' : ''}">${esc(`${contract.appliance || t('appliance')} · ${money(contract.amount)} · ${when}`)}</span></div><div class="reminder-actions">${person ? whatsappButton(person.phone, amcMessage(contract), t('Send renewal reminder')) : ''}<button class="button secondary small-button" data-renew-amc="${esc(contract.id)}">${t('Renew')}</button></div></div>`;
+  }).join('');
   const panel = (title, note, rows, more) => `<section class="panel reminder-panel"><div class="panel-head"><div><div class="panel-title">${title}</div><div class="panel-note">${esc(note)}</div></div>${more}</div>${rows}</section>`;
-  return (due.length || unpaid.length) ? `<div class="dash-grid reminders">${due.length ? panel(t('Service due'), t('{count} customers due this week or overdue', { count: due.length }), dueRows, '') : ''}${unpaid.length ? panel(t('Payments pending'), t('{amount} across {count} invoices · {overdue} overdue', { amount: money(total), count: unpaid.length, overdue: unpaid.filter(entry => entry.daysOverdue > 0).length }), payRows, `<button class="text-link" data-nav="sales">${t('View sales →')}</button>`) : ''}</div>` : '';
+  return (due.length || unpaid.length || renewals.length) ? `<div class="dash-grid reminders">${due.length ? panel(t('Service due'), t('{count} customers due this week or overdue', { count: due.length }), dueRows, '') : ''}${unpaid.length ? panel(t('Payments pending'), t('{amount} across {count} invoices · {overdue} overdue', { amount: money(total), count: unpaid.length, overdue: unpaid.filter(entry => entry.daysOverdue > 0).length }), payRows, `<button class="text-link" data-nav="sales">${t('View sales →')}</button>`) : ''}${renewals.length ? panel(t('AMC renewals'), t('{count} contracts ending soon or ended', { count: renewals.length }), amcRows, `<button class="text-link" data-nav="amc">${t('All contracts')} →</button>`) : ''}</div>` : '';
 }
 function renderOverview() {
   const currentDate = new Date();
@@ -648,6 +657,147 @@ function renderSales() {
   page.innerHTML = `${pageHead(t('Quotes, billing & tax'), t('Sales & invoices'), t('Prepare quotations and invoices with GST or as non-GST documents.'), owner ? `<div class="head-actions"><button class="button secondary" data-action="export-invoices">${t('Export invoices')}</button><button class="button" data-action="new-sale">${icons.plus} ${t('New document')}</button></div>` : '')}
     <div class="notice"><strong>${t('Tax options:')}</strong> ${t('choose GST-inclusive billing (product tax rates apply) or a non-GST document when creating a quotation or invoice.')}</div>
     <section class="panel table-panel"><div class="tabs">${tabs.map(tab => `<button class="tab ${salesTab === tab ? 'active' : ''}" data-sales-tab="${tab}">${t(tab)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Document')}</th><th>${t('Customer')}</th><th>${t('Date')}</th><th>${t('Due date')}</th><th>${t('Tax')}</th><th>${t('Amount')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${docs.length ? docs.map(doc => `<tr><td><strong>${esc(doc.id)}</strong><div class="muted-cell">${esc(t(doc.type))}</div></td><td>${esc(customer(doc.customerId).name)}</td><td>${date(doc.date)}</td><td>${date(doc.due)}</td><td>${doc.gst ? t('GST') : t('No GST')}</td><td><strong>${money(totals(doc).grand)}</strong></td><td>${documentStatus(doc, owner)}</td><td><button class="row-action" data-print-doc="${esc(doc.id)}" aria-label="${esc(t('Print {id}', { id: doc.id }))}" title="${esc(t('Print document'))}">${icons.download}</button></td></tr>`).join('') : `<tr><td colspan="8" class="empty">${t('No documents in this view yet.')}</td></tr>`}</tbody></table></div></section>`;
+}
+// AMC contracts (yearly maintenance contracts) for the owner: running, due for renewal, or all.
+// The same records as the app's AMC screen.
+const amcFilters = [msg('Running'), msg('Renewal due'), msg('All')];
+function amcStatus(item, today, due) {
+  if (item.status === 'Cancelled') return ['cancelled', t('Cancelled')];
+  if (item.end < today) return ['overdue', t('Ended')];
+  if (due.has(item.id)) return ['scheduled', t('Renewal due')];
+  if (item.start > today) return ['sent', t('Starts {date}', { date: shortDate(item.start) })];
+  return ['', t('Running')];
+}
+function amcMessage(item) {
+  const person = data.customers.find(entry => entry.id === item.customerId);
+  return t('Hello {name}, your {appliance} AMC ends on {date}. Renew for {amount} to keep free service visits. – {business}', { name: person?.name || '', appliance: item.appliance || t('appliance'), date: date(item.end), amount: money(item.amount), business: organization?.name || '' });
+}
+function renderAmc() {
+  const contracts = data.amc || [];
+  const today = isoToday();
+  const due = new Set(amcRenewals(contracts, today).map(entry => entry.contract.id));
+  const matches = (item, filter) => filter === 'All' || (filter === 'Running' ? amcActive(item, today) : due.has(item.id));
+  const query = searchQuery.toLowerCase();
+  const shown = contracts.filter(item => matches(item, amcFilter) && `${customer(item.customerId).name} ${item.appliance} ${item.id}`.toLowerCase().includes(query)).sort((a, b) => a.end.localeCompare(b.end));
+  page.innerHTML = `${pageHead(t('Yearly maintenance'), t('AMC contracts'), t('Yearly maintenance contracts and renewals'), `<button class="button" data-action="new-amc">${icons.plus} ${t('New AMC contract')}</button>`)}
+    <div class="toolbar"><div class="search">${icons.search}<input data-search placeholder="${esc(t('Search customer or appliance…'))}" value="${esc(searchQuery)}"></div></div>
+    <section class="panel table-panel"><div class="tabs">${amcFilters.map(filter => `<button class="tab ${amcFilter === filter ? 'active' : ''}" data-amc-filter="${filter}">${esc(`${t(filter)} (${contracts.filter(item => matches(item, filter)).length})`)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Customer')}</th><th>${t('Appliance')}</th><th>${t('Period')}</th><th>${t('Amount')}</th><th>${t('Visits used')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${shown.length ? shown.map(item => {
+      const person = customer(item.customerId);
+      const [statusClass, statusLabel] = amcStatus(item, today, due);
+      return `<tr><td><strong>${esc(person.name)}</strong><div class="muted-cell">${esc(person.phone)}</div></td><td>${esc(item.appliance || '—')}</td><td>${date(item.start)} – ${date(item.end)}</td><td><strong>${money(item.amount)}</strong></td><td>${esc(t('{used} of {total}', { used: item.visitsUsed, total: item.visits }))}</td><td><span class="status ${statusClass}">${esc(statusLabel)}</span></td><td><div class="reminder-actions">${due.has(item.id) ? whatsappButton(person.phone, amcMessage(item), t('Send renewal reminder')) : ''}<button class="row-action" data-edit-amc="${esc(item.id)}" aria-label="${esc(t('Edit contract'))}" title="${esc(t('Edit contract'))}">✎</button></div></td></tr>`;
+    }).join('') : `<tr><td colspan="7" class="empty">${contracts.length ? t('No contracts here.') : t('No AMC contracts yet. Add your first one.')}</td></tr>`}</tbody></table></div></section>`;
+  bindSearch();
+}
+// One year from the start date, ending the day before (25 Nov 2026 to 24 Nov 2027).
+function yearFrom(start) {
+  const end = new Date(`${addMonths(start, 12)}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end.toISOString().slice(0, 10);
+}
+// A new contract (a year from today), an existing one, or the renewal of one for the next year.
+function openAmcForm(existing, renewing) {
+  if (profile.role !== 'owner') return;
+  if (planBlocked()) return;
+  if (!data.customers.length) { toast(t('An AMC contract is for one of your customers.')); return; }
+  const base = existing || (renewing && amcRenewal(renewing)) || {};
+  const start = base.start || isoToday();
+  const title = existing ? t('AMC contract') : renewing ? t('Renew AMC') : t('New AMC contract');
+  const extra = existing && existing.status !== 'Cancelled'
+    ? `<div class="field full amc-extra"><button type="button" class="button secondary" data-renew-amc="${esc(existing.id)}">${t('Renew for next year')}</button><button type="button" class="button secondary danger-text" data-cancel-amc="${esc(existing.id)}">${t('Cancel contract')}</button></div>` : '';
+  showModal(title, t('To bill the contract, make an invoice for it in Sales.'), `<div class="form-grid"><div class="field full"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required><option value="">${t('Choose customer')}</option>${customerOptions(base.customerId)}</select></div><div class="field full"><label for="appliance">${t('Appliance / model')}</label><input id="appliance" name="appliance" maxlength="160" placeholder="${esc(t('e.g. Kent RO, LG 1.5 ton AC'))}" value="${esc(base.appliance || '')}"></div><div class="field"><label for="start">${t('Starts on')}</label><input id="start" name="start" type="date" required value="${esc(start)}"></div><div class="field"><label for="end">${t('Ends on')}</label><input id="end" name="end" type="date" required value="${esc(base.end || yearFrom(start))}"></div><div class="field"><label for="amount">${t('Amount (₹) *')}</label><input id="amount" name="amount" type="number" min="0" step="0.01" required placeholder="1500" value="${base.amount ?? ''}"></div><div class="field"><label for="visits">${t('Visits included')}</label><input id="visits" name="visits" type="number" min="0" max="52" required value="${base.visits ?? 3}"></div>${existing ? `<div class="field"><label for="visitsUsed">${t('Visits used')}</label><input id="visitsUsed" name="visitsUsed" type="number" min="0" max="52" value="${existing.visitsUsed}"></div>` : ''}<div class="field full"><label for="notes">${t('Notes')}</label><textarea id="notes" name="notes" maxlength="500" placeholder="${esc(t('What is covered, for example filters and service, not spare parts'))}">${esc(base.notes || '')}</textarea></div>${extra}</div>`, existing ? t('Save changes') : renewing ? t('Save renewal') : t('Add contract'), async form => {
+    const value = Object.fromEntries(form.entries());
+    const visits = Number(value.visits);
+    if (value.end < value.start) throw new Error(t('The end date must be after the start date.'));
+    if (!Number.isInteger(visits) || visits < 0 || visits > 52) throw new Error(t('Visits included must be between 0 and 52.'));
+    const next = { id: existing?.id || `AMC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: value.customerId, appliance: value.appliance.trim(), start: value.start, end: value.end, amount: Number(value.amount), visits, visitsUsed: Math.min(Number(value.visitsUsed) || 0, visits), notes: value.notes.trim(), status: existing?.status || 'Active' };
+    await saveAmc(next);
+    closeModal(); render(); toast(existing ? t('Contract updated') : renewing ? t('Contract renewed') : t('Contract added'));
+  });
+  // The appliance follows the chosen customer's installed unit, and the end date a year from the start.
+  const form = document.getElementById('active-form');
+  form.elements.customerId.addEventListener('change', event => { if (!form.elements.appliance.value) form.elements.appliance.value = customer(event.target.value).purifier || ''; });
+  form.elements.start.addEventListener('change', event => { if (!form.elements.end.value || form.elements.end.value <= event.target.value) form.elements.end.value = yearFrom(event.target.value); });
+}
+async function saveAmc(next) {
+  await save('amc', [next]);
+  const contracts = data.amc || [];
+  data.amc = contracts.some(item => item.id === next.id) ? contracts.map(item => item.id === next.id ? next : item) : [...contracts, next];
+}
+async function cancelAmc(id) {
+  const item = (data.amc || []).find(entry => entry.id === id);
+  if (!item || !confirm(`${t('Cancel this contract?')}\n${t('It stays in the list as cancelled and is no longer reminded for renewal.')}`)) return;
+  try { await saveAmc({ ...item, status: 'Cancelled' }); closeModal(); render(); toast(t('Contract cancelled')); }
+  catch (error) { toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+// Bills from suppliers, newest first. Saving one adds its quantities to stock; deleting it takes
+// them off again.
+function renderPurchases() {
+  const bills = [...(data.purchases || [])].sort((a, b) => b.date.localeCompare(a.date));
+  const supplierName = id => (data.suppliers || []).find(item => item.id === id)?.name || t('Supplier');
+  const query = searchQuery.toLowerCase();
+  const shown = bills.filter(bill => `${supplierName(bill.supplierId)} ${bill.billNumber} ${bill.items.map(line => product(line.productId).name).join(' ')}`.toLowerCase().includes(query));
+  page.innerHTML = `${pageHead(t('Stock in'), t('Purchases'), t('Saving a purchase bill adds its quantities to stock. GST paid on purchases shows in the Business report.'), `<button class="button" data-action="new-purchase">${icons.plus} ${t('New purchase bill')}</button>`)}
+    <div class="toolbar"><div class="search">${icons.search}<input data-search placeholder="${esc(t('Search supplier, bill or product…'))}" value="${esc(searchQuery)}"></div></div>
+    <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>${t('Supplier')}</th><th>${t('Bill date')}</th><th>${t('Items')}</th><th>${t('GST paid')}</th><th>${t('Total')}</th><th></th></tr></thead><tbody>${shown.length ? shown.map(bill => {
+      const total = purchaseTotals(bill);
+      return `<tr><td><strong>${esc(supplierName(bill.supplierId))}</strong>${bill.billNumber ? `<div class="muted-cell">${esc(`${t('Bill')} ${bill.billNumber}`)}</div>` : ''}</td><td>${date(bill.date)}</td><td>${esc(bill.items.map(line => `${product(line.productId).name} × ${line.qty}`).join(', '))}</td><td>${bill.gst ? money(total.tax) : t('No GST')}</td><td><strong>${money(total.total)}</strong></td><td><button class="row-action" data-delete-purchase="${esc(bill.id)}" aria-label="${esc(t('Delete this purchase bill?'))}" title="${esc(t('Delete'))}">${icons.close}</button></td></tr>`;
+    }).join('') : `<tr><td colspan="6" class="empty">${bills.length ? t('No matching purchase bills.') : t('No purchase bills yet. Add your first one.')}</td></tr>`}</tbody></table></div></section>`;
+  bindSearch();
+}
+function openPurchaseForm() {
+  if (profile.role !== 'owner') return;
+  if (planBlocked()) return;
+  if (!data.products.length) { toast(t('A purchase bill adds stock to your products.')); return; }
+  const suppliers = data.suppliers || [];
+  const productOptions = `<option value="">${t('Choose product')}</option>${data.products.map(item => `<option value="${esc(item.id)}">${esc(item.name)} · ${esc(t('{count} in stock', { count: item.stock ?? 0 }))}</option>`).join('')}`;
+  const lineItem = `<div class="field"><label>${t('Product')}</label><select class="buy-product" required>${productOptions}</select></div><div class="field"><label>${t('Qty')}</label><input class="buy-qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>${t('Rate ₹ (before GST)')}</label><input class="buy-rate" type="number" min="0" step="0.01" required></div><div class="field"><label>${t('GST %')}</label><input class="buy-gst" type="number" min="0" max="100" step="0.01" value="18"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
+  showModal(t('New purchase bill'), t('Bills from suppliers; stock goes up by itself'), `<div class="form-grid"><div class="field full"><label for="supplierId">${t('Supplier *')}</label><select id="supplierId" name="supplierId" required>${suppliers.length ? `<option value="">${t('Choose supplier')}</option>` : ''}${suppliers.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}<option value="__new__" ${suppliers.length ? '' : 'selected'}>${t('+ New supplier')}</option></select></div><div class="field" data-new-supplier><label for="supplierName">${t('Supplier name *')}</label><input id="supplierName" name="supplierName" maxlength="160"></div><div class="field" data-new-supplier><label for="supplierPhone">${t('Phone')}</label><input id="supplierPhone" name="supplierPhone" type="tel" maxlength="18"></div><div class="field" data-new-supplier><label for="supplierGstin">${t('Supplier GSTIN')}</label><input id="supplierGstin" name="supplierGstin" maxlength="15"></div><div class="field" data-new-supplier><label for="supplierState">${t('State')}</label><select id="supplierState" name="supplierState">${stateOptions('')}</select></div><div class="field"><label for="billNumber">${t('Supplier bill number')}</label><input id="billNumber" name="billNumber" maxlength="40"></div><div class="field"><label for="billDate">${t('Bill date')}</label><input id="billDate" name="billDate" type="date" required max="${isoToday()}" value="${isoToday()}"></div><div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item buy-line">${lineItem}</div></div><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add another item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" checked> ${t('GST on this bill')}</label><small>${t('Turn off if the supplier did not charge GST.')}</small></div><div class="field full"><div class="invoice-total" id="buy-total"></div></div></div>`, t('Save and add to stock'), async (values, form) => {
+    const items = [...form.querySelectorAll('.buy-line')].map(row => ({ productId: row.querySelector('.buy-product').value, qty: Number(row.querySelector('.buy-qty').value), rate: Number(row.querySelector('.buy-rate').value), gst: Number(row.querySelector('.buy-gst').value) || 0 }));
+    if (items.some(item => !item.productId || !Number.isInteger(item.qty) || item.qty < 1 || item.rate < 0)) throw new Error(t('Check item quantities and prices'));
+    let supplierId = values.get('supplierId');
+    if (supplierId === '__new__') {
+      const name = String(values.get('supplierName')).trim();
+      if (!name) throw new Error(t('Enter the supplier name.'));
+      const gstin = String(values.get('supplierGstin')).trim().toUpperCase();
+      const supplier = { id: `SUP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, name, phone: String(values.get('supplierPhone')).trim(), gstin, state: values.get('supplierState') || stateFromGstin(gstin), address: '' };
+      await save('suppliers', [supplier]);
+      supplierId = supplier.id;
+    }
+    await createPurchaseBill(supabaseClient, { id: `PB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, supplierId, billNumber: String(values.get('billNumber')).trim(), date: values.get('billDate'), gst: values.has('gst'), items });
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Purchase bill saved. Stock updated.'));
+  }, true);
+  const modal = document.getElementById('modal-root');
+  const supplierSelect = modal.querySelector('#supplierId');
+  const showSupplier = () => modal.querySelectorAll('[data-new-supplier]').forEach(field => { field.hidden = supplierSelect.value !== '__new__'; });
+  supplierSelect.addEventListener('change', showSupplier);
+  showSupplier();
+  const updateTotal = () => {
+    const items = [...modal.querySelectorAll('.buy-line')].map(row => ({ productId: row.querySelector('.buy-product').value, qty: Number(row.querySelector('.buy-qty').value) || 0, rate: Number(row.querySelector('.buy-rate').value) || 0, gst: Number(row.querySelector('.buy-gst').value) || 0 })).filter(item => item.productId);
+    const total = purchaseTotals({ gst: modal.querySelector('#gst-check').checked, items });
+    modal.querySelector('#buy-total').innerHTML = `<div><span>${t('Taxable value')}</span><strong>${money(total.taxable)}</strong></div><div><span>${t('GST paid')}</span><strong>${money(total.tax)}</strong></div><div class="grand"><span>${t('Total')}</span><strong>${money(total.total)}</strong></div>`;
+  };
+  // Choosing a product fills in its GST rate and, as a starting rate, its shop price.
+  const bindRow = row => {
+    row.querySelector('.buy-product').addEventListener('change', event => {
+      const item = product(event.target.value);
+      row.querySelector('.buy-gst').value = String(item.gst ?? 18);
+      if (!row.querySelector('.buy-rate').value && item.shop !== undefined) row.querySelector('.buy-rate').value = String(item.shop);
+      updateTotal();
+    });
+    row.querySelectorAll('input').forEach(input => input.addEventListener('input', updateTotal));
+    row.querySelector('.remove-line').addEventListener('click', () => { if (modal.querySelectorAll('.buy-line').length > 1) { row.remove(); updateTotal(); } });
+  };
+  bindRow(modal.querySelector('.buy-line'));
+  modal.querySelector('#gst-check').addEventListener('change', updateTotal);
+  modal.querySelector('#add-line').addEventListener('click', () => { const row = document.createElement('div'); row.className = 'line-item buy-line'; row.innerHTML = lineItem; modal.querySelector('#line-items').append(row); bindRow(row); updateTotal(); });
+  updateTotal();
+}
+async function removePurchase(id) {
+  if (planBlocked()) return;
+  if (!confirm(`${t('Delete this purchase bill?')}\n${t('Its quantities are taken off your stock again.')}`)) return;
+  try { await deletePurchaseBill(supabaseClient, id); data = await loadWorkspace(supabaseClient, profile); render(); toast(t('Purchase bill deleted')); }
+  catch (error) { toast(errorMessage(error, t('Try again.'))); }
 }
 // Temporary links to product photos, by storage path ('' when a link could not be made).
 const productPhotoUrls = new Map();
@@ -919,9 +1069,11 @@ async function deleteAppFeedback(id) {
 function openMoreMenu() {
   const tools = [
     ['catalog', t('Product catalogue'), icons.product],
+    ['amc', t('AMC contracts'), icons.calendar],
+    ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1155,6 +1307,18 @@ document.addEventListener('click', event => {
   if (serviceFor) openJobForm(null, { customerId: serviceFor, type: 'Service / cleaning' });
   if (action === 'new-sale') openSaleForm();
   if (action === 'new-product') openProductForm();
+  if (action === 'new-amc') openAmcForm();
+  if (action === 'new-purchase') openPurchaseForm();
+  const amcEdit = event.target.closest('[data-edit-amc]')?.dataset.editAmc;
+  if (amcEdit) openAmcForm((data.amc || []).find(item => item.id === amcEdit));
+  const amcRenew = event.target.closest('[data-renew-amc]')?.dataset.renewAmc;
+  if (amcRenew) { closeModal(); openAmcForm(null, (data.amc || []).find(item => item.id === amcRenew)); }
+  const amcCancel = event.target.closest('[data-cancel-amc]')?.dataset.cancelAmc;
+  if (amcCancel) cancelAmc(amcCancel);
+  const amcTab = event.target.closest('[data-amc-filter]')?.dataset.amcFilter;
+  if (amcTab) { amcFilter = amcTab; renderAmc(); }
+  const purchaseDelete = event.target.closest('[data-delete-purchase]')?.dataset.deletePurchase;
+  if (purchaseDelete) removePurchase(purchaseDelete);
   if (action === 'add-sample-data') addSamples();
   if (action === 'remove-sample-data') removeSamples();
   if (action === 'open-photo-library') { photoLibraryOpen = true; photoLibraryQuery = ''; renderCatalog(); }
