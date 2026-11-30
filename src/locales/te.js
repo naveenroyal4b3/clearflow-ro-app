@@ -902,4 +902,6 @@ export default {
   "{added} new, {updated} to update": "{added} కొత్తవి, {updated} అప్‌డేట్ అవుతాయి",
   "{added} products added, {updated} updated": "{added} ప్రోడక్ట్‌లు జోడించబడ్డాయి, {updated} అప్‌డేట్ అయ్యాయి",
   "{count} rows skipped": "{count} వరుసలు వదిలివేయబడ్డాయి",
+  "Watch the 1-minute demo": "1 నిమిషం డెమో చూడండి",
+  "Invoices, reminders, service jobs and reports, with a sample appliance business.": "ఒక శాంపిల్ ఉపకరణాల వ్యాపారంతో ఇన్‌వాయిస్‌లు, రిమైండర్లు, సర్వీస్ జాబ్‌లు, రిపోర్టులు.",
 };
