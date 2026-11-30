@@ -902,4 +902,6 @@ export default {
   "{added} new, {updated} to update": "{added} പുതിയവ, {updated} അപ്ഡേറ്റ് ചെയ്യും",
   "{added} products added, {updated} updated": "{added} ഉൽപ്പന്നങ്ങൾ ചേർത്തു, {updated} അപ്ഡേറ്റ് ചെയ്തു",
   "{count} rows skipped": "{count} വരികൾ ഒഴിവാക്കി",
+  "Watch the 1-minute demo": "1 മിനിറ്റ് ഡെമോ കാണുക",
+  "Invoices, reminders, service jobs and reports, with a sample appliance business.": "ഒരു സാമ്പിൾ ഉപകരണ ബിസിനസ്സിനൊപ്പം ഇൻവോയ്സുകൾ, ഓർമ്മപ്പെടുത്തലുകൾ, സർവീസ് ജോലികൾ, റിപ്പോർട്ടുകൾ.",
 };
