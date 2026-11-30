@@ -96,7 +96,7 @@ export default {
   "Choose the language of the app": "ஆப்பின் மொழியைத் தேர்ந்தெடுக்கவும்",
   "Clear": "அழி",
   "Clear {label}": "{label}-ஐ அழி",
-  "TiruFix | Service & Billing": "TiruFix | சேவை & பில்லிங்",
+  "TiruFix – GST billing, service jobs & stock for dealers": "TiruFix – டீலர்களுக்கான GST பில்லிங், சர்வீஸ் வேலைகள் மற்றும் ஸ்டாக்",
   "Close": "மூடு",
   "Closed": "மூடப்பட்டது",
   "Commercial": "வணிகம்",
