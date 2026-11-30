@@ -1313,7 +1313,7 @@ function setOwnText(element, text) {
   if (node) node.textContent = text;
 }
 function translateShell() {
-  document.title = t('TiruFix | Service & Billing');
+  document.title = t('TiruFix – GST billing, service jobs & stock for dealers');
   document.querySelectorAll('.nav-item[data-view]').forEach(button => setOwnText(button, t(viewTitles[button.dataset.view])));
   setOwnText(document.querySelector('.nav-item[data-action="more-menu"]'), t('More'));
   document.querySelector('.nav')?.setAttribute('aria-label', t('Main navigation'));

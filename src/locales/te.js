@@ -96,7 +96,7 @@ export default {
   "Choose the language of the app": "యాప్ భాష ఎంచుకోండి",
   "Clear": "క్లియర్",
   "Clear {label}": "{label} క్లియర్ చేయి",
-  "TiruFix | Service & Billing": "TiruFix | సర్వీస్ & బిల్లింగ్",
+  "TiruFix – GST billing, service jobs & stock for dealers": "TiruFix – డీలర్ల కోసం GST బిల్లింగ్, సర్వీస్ జాబ్‌లు, స్టాక్",
   "Close": "మూసివేయి",
   "Closed": "మూసివేయబడింది",
   "Commercial": "కమర్షియల్",
