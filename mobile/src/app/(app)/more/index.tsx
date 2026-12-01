@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PlanNotice } from '@/components/PlanNotice';
 import { Brand, Button, colors, Screen } from '@/components/ui';
 import { msg, t } from '@/lib/i18n';
 import { usePlatformAdmin } from '@/lib/productImages';
 import { useSession } from '@/lib/session';
+import { supportLink } from '@/lib/shared';
 import { roleLabels } from '@/lib/types';
 
-type Item = { href: Href; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean };
+type Item = { href?: Href; url?: () => string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean };
 // Labels and notes are English, shown with t().
 const items: Item[] = [
   { href: '/more/account', label: msg('My account'), note: msg('Plan, other devices, delete account'), icon: 'person-circle-outline' },
@@ -18,6 +19,7 @@ const items: Item[] = [
   { href: '/more/amc', label: msg('AMC contracts'), note: msg('Yearly maintenance contracts and renewals'), icon: 'shield-checkmark-outline', ownerOnly: true },
   { href: '/more/purchases', label: msg('Purchases'), note: msg('Bills from suppliers; stock goes up by itself'), icon: 'cart-outline', ownerOnly: true },
   { href: '/more/team', label: msg('Team & access'), note: msg('Invite technicians, shops and customers'), icon: 'people-circle-outline', ownerOnly: true },
+  { url: () => supportLink(t('Hi TiruFix, I need help with the app.')), label: msg('Chat with us on WhatsApp'), note: msg('Questions or help setting up: +91 95501 31427'), icon: 'logo-whatsapp' },
   { href: '/more/feedback', label: msg('Feedback & issues'), note: msg('Report a problem or share an idea'), icon: 'chatbubble-ellipses-outline' },
   { href: '/more/refer', label: msg('Refer a dealer'), note: msg('Share your code with other dealers'), icon: 'gift-outline', ownerOnly: true },
   { href: '/more/language', label: msg('Language'), note: msg('Choose the language of the app'), icon: 'language-outline' },
@@ -46,7 +48,7 @@ export default function More() {
       </View>
       <View style={local.list}>
         {items.filter(item => (owner || !item.ownerOnly) && (admin || !item.adminOnly)).map(item => (
-          <Pressable key={item.label} style={local.item} accessibilityRole="button" onPress={() => router.push(item.href)}>
+          <Pressable key={item.label} style={local.item} accessibilityRole="button" onPress={() => { if (item.url) Linking.openURL(item.url()); else if (item.href) router.push(item.href); }}>
             <Ionicons name={item.icon} size={24} color={colors.teal} />
             <View style={{ flex: 1 }}>
               <Text style={local.label}>{t(item.label)}</Text>

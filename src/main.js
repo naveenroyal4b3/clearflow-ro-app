@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, isSample, addSampleData, removeSampleData, createPurchaseBill, deletePurchaseBill } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, createPurchaseBill, deletePurchaseBill } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
@@ -194,12 +194,12 @@ function landingPage(card) {
     [icons.person, t('Reports for your accountant'), t('Monthly sales, GST and GSTR-1 files in the GST offline tool format.')]
   ];
   const shots = [['1-overview', t('Your whole business, one screen.')], ['2-reminders', t('Never miss a service or payment.')], ['4-invoice', t('GST bills with a UPI QR.')], ['6-report', t('Know your month in numbers.')]];
-  return `<header class="landing-top"><div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div><nav class="landing-links"><a href="#landing-pricing">${t('Pricing')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Android app')}</a></nav></header>
+  return `<header class="landing-top"><div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div><nav class="landing-links"><a href="#landing-pricing">${t('Pricing')}</a><a href="${esc(supportLink(t('Hi TiruFix, I would like to know more about the app.')))}" target="_blank" rel="noopener">${t('WhatsApp us')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Android app')}</a></nav></header>
     <section class="landing-hero"><div class="landing-copy"><div class="eyebrow">${t('For appliance, RO and AC dealers')}</div><h2>${t('GST bills, service jobs and stock in one app')}</h2><p>${t('TiruFix helps dealers and service businesses bill faster, remind customers on WhatsApp and never lose track of a service visit.')}</p><ul class="landing-points"><li>${t('7 days free. No card needed.')}</li><li>${t('Works on Android phones and on the web.')}</li><li>${t('In English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ and മലയാളം.')}</li></ul></div>${card}<div class="landing-demo"><video src="./landing/tirufix-demo.mp4" poster="./landing/demo-poster.jpg" controls preload="none" playsinline width="360" height="640" aria-label="${esc(t('Watch the 1-minute demo'))}"></video><div><h3>${t('Watch the 1-minute demo')}</h3><p>${t('Invoices, reminders, service jobs and reports, with a sample appliance business.')}</p><button class="button" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></div></div></section>
     <section class="landing-section"><h2>${t('Everything a dealer needs')}</h2><div class="landing-features">${features.map(([icon, title, text]) => `<div class="landing-feature"><span class="metric-icon">${icon}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`).join('')}</div></section>
     <section class="landing-section"><h2>${t('See it in action')}</h2><div class="landing-shots">${shots.map(([file, alt]) => `<img src="./landing/${file}.jpg" alt="${esc(alt)}" width="432" height="768" loading="lazy">`).join('')}</div></section>
     <section class="landing-section" id="landing-pricing"><h2>${t('Simple pricing')}</h2><p class="landing-note">${t('One plan with every feature. Your technicians, shops and customers are included.')}</p><div class="landing-prices"><div class="landing-price"><span>${t('Monthly')}</span><strong>${t(planPrices.monthly)}</strong></div><div class="landing-price best"><span>${t('Yearly')}</span><strong>${t(planPrices.yearly)}</strong><small>${t('About two months free')}</small></div></div><button class="button landing-cta" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></section>
-    <footer class="landing-footer"><a href="./pricing.html">${t('Pricing')}</a><a href="./privacy.html">${t('Privacy policy')}</a><a href="./terms.html">${t('Terms of service')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Get it on Google Play')}</a></footer>`;
+    <footer class="landing-footer"><a href="${esc(supportLink(t('Hi TiruFix, I would like to know more about the app.')))}" target="_blank" rel="noopener">${t('WhatsApp us: +91 95501 31427')}</a><a href="./pricing.html">${t('Pricing')}</a><a href="./privacy.html">${t('Privacy policy')}</a><a href="./terms.html">${t('Terms of service')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Get it on Google Play')}</a></footer>`;
 }
 function authBrand() {
   return `<div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div>`;
@@ -1333,8 +1333,8 @@ function translateShell() {
   suggest.setAttribute('aria-label', t('Send feedback to TiruFix'));
   suggest.querySelector('span').textContent = t('Suggest');
   const help = document.getElementById('help-button');
-  help.setAttribute('aria-label', t('Help'));
-  help.setAttribute('title', t('Help'));
+  help.setAttribute('aria-label', t('Chat with us on WhatsApp'));
+  help.setAttribute('title', t('Chat with us on WhatsApp'));
   setOwnText(document.getElementById('signout-button'), t('Sign out'));
 }
 translateShell();
@@ -1351,7 +1351,8 @@ document.getElementById('signout-button').addEventListener('click', async () => 
   if (error) toast(error.message);
 });
 document.getElementById('suggest-button').addEventListener('click', openAppFeedbackForm);
-document.getElementById('help-button').addEventListener('click', () => toast(t('Use Accounts & access to manage role and price access.')));
+// Help: a WhatsApp chat with TiruFix support.
+document.getElementById('help-button').addEventListener('click', () => window.open(supportLink(t('Hi TiruFix, I need help with the app.')), '_blank', 'noopener'));
 // The language picker (sign-in screen and My account). Reloading redraws everything in the new
 // language; the session and workspace load again from Supabase.
 document.addEventListener('change', event => {

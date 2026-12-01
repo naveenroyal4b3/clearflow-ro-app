@@ -904,4 +904,10 @@ export default {
   "{count} rows skipped": "{count} వరుసలు వదిలివేయబడ్డాయి",
   "Watch the 1-minute demo": "1 నిమిషం డెమో చూడండి",
   "Invoices, reminders, service jobs and reports, with a sample appliance business.": "ఒక శాంపిల్ ఉపకరణాల వ్యాపారంతో ఇన్‌వాయిస్‌లు, రిమైండర్లు, సర్వీస్ జాబ్‌లు, రిపోర్టులు.",
+  "Chat with us on WhatsApp": "WhatsApp లో మాతో మాట్లాడండి",
+  "Hi TiruFix, I need help with the app.": "నమస్తే TiruFix, నాకు యాప్‌లో సహాయం కావాలి.",
+  "Hi TiruFix, I would like to know more about the app.": "నమస్తే TiruFix, యాప్ గురించి మరింత తెలుసుకోవాలనుకుంటున్నాను.",
+  "WhatsApp us": "WhatsApp చేయండి",
+  "WhatsApp us: +91 95501 31427": "WhatsApp చేయండి: +91 95501 31427",
+  "Questions or help setting up: +91 95501 31427": "ప్రశ్నలు లేదా సెటప్ సహాయం: +91 95501 31427",
 };
