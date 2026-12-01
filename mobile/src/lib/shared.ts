@@ -64,7 +64,8 @@ type DataModule = {
   uploadCatalogPhoto: (client: SupabaseClient, key: string, file: ArrayBuffer | Blob, contentType?: string) => Promise<void>;
   removeCatalogPhoto: (client: SupabaseClient, key: string) => Promise<void>;
   applyReferral: (client: SupabaseClient, code: string) => Promise<void>;
-  appLinks: { website: string; play: string };
+  appLinks: { website: string; play: string; support: string };
+  supportLink: (text: string) => string;
   sendAppFeedback: (client: SupabaseClient, entry: { kind: 'Suggestion' | 'Problem'; page: string; message: string; platform: 'web' | 'android' | 'ios'; appVersion: string }) => Promise<void>;
   loadAppFeedback: (client: SupabaseClient) => Promise<AppFeedback[]>;
   loadBusinesses: (client: SupabaseClient) => Promise<Business[]>;
@@ -133,5 +134,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink
 } = data;

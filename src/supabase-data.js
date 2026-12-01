@@ -584,8 +584,15 @@ export async function applyReferral(client, code) {
 /** Where a referred dealer gets the app: the website with the code, and the Play Store. */
 export const appLinks = {
   website: 'https://clearflowro.in/',
-  play: 'https://play.google.com/store/apps/details?id=com.naveenroyal4b3.clearflow'
+  play: 'https://play.google.com/store/apps/details?id=com.naveenroyal4b3.clearflow',
+  // TiruFix support on WhatsApp.
+  support: 'https://wa.me/919550131427'
 };
+
+/** A WhatsApp chat with TiruFix support, with a first message ready to send. */
+export function supportLink(text) {
+  return `${appLinks.support}?text=${encodeURIComponent(text)}`;
+}
 
 // Sample data: a few example customers, products and jobs so a new business can see how the app
 // works. Their ids end in -SAMPLE<n>, so they can be told apart and removed in one go. The phone
