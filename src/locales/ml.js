@@ -958,4 +958,11 @@ export default {
   "Appliances, RO, AC, paints, electrical, plumbing, CCTV and solar.": "ഉപകരണങ്ങൾ, RO, AC, പെയിന്റ്, ഇലക്ട്രിക്കൽ, പ്ലംബിംഗ്, CCTV, സോളാർ.",
   "Bills with HSN or SAC, GST and a UPI QR code. Take advances and part payments. Share as PDF on WhatsApp.": "HSN അല്ലെങ്കിൽ SAC, GST, UPI QR കോഡ് ഉള്ള ബില്ലുകൾ. അഡ്വാൻസും ഭാഗിക പേയ്മെന്റുകളും സ്വീകരിക്കുക. WhatsApp-ൽ PDF ആയി പങ്കിടുക.",
   "650+ products and services for every trade, with HSN or SAC and GST filled in. Or import your price list from Excel.": "ഓരോ മേഖലയ്ക്കും 650+ ഉൽപ്പന്നങ്ങളും സേവനങ്ങളും, HSN അല്ലെങ്കിൽ SAC, GST ചേർത്തത്. അല്ലെങ്കിൽ നിങ്ങളുടെ വിലവിവരപ്പട്ടിക Excel-ൽ നിന്ന് ഇംപോർട്ട് ചെയ്യുക.",
+  "Sample data for": "സാമ്പിൾ ഡാറ്റ ഏതിന്",
+  "Appliances & RO": "ഉപകരണങ്ങൾ & RO",
+  "Paint shop": "പെയിന്റ് കട",
+  "Electrical & plumbing": "ഇലക്ട്രിക്കൽ & പ്ലംബിംഗ്",
+  "Make invoice": "ഇൻവോയ്സ് ഉണ്ടാക്കുക",
+  "From quotation {id}": "ക്വട്ടേഷൻ {id} ൽ നിന്ന്",
+  "Goods and services": "സാധനങ്ങളും സേവനങ്ങളും",
 };

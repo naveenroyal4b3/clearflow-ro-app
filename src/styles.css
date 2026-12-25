@@ -37,6 +37,9 @@ button { cursor: pointer; }
 .auth-switch { display: block; width: 100%; margin-top: 16px; border: 0; color: var(--teal); background: transparent; font-size: 12px; font-weight: 700; }
 .auth-footnote { margin-top: 18px !important; color: #98a29c !important; font-size: 11px !important; }
 .auth-language { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* The sample data picker on Get started. */
+.sample-trade { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.sample-trade select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font: inherit; color: var(--ink); }
 /* Payments on an invoice. */
 .payment-list li { align-items: center; gap: 10px; }
 .payment-list .row-action { flex: none; }

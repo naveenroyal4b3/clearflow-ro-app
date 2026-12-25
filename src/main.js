@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
@@ -537,13 +537,14 @@ function gettingStartedPanel() {
   if (done === steps.length && !hasSamples) return '';
   const empty = !data.customers.length && !data.products.length;
   const sample = empty
-    ? `<button class="button secondary" data-action="add-sample-data">${t('Add sample data')}</button><small>${esc(t('See how TiruFix works with a few example customers, products and jobs. You can remove them any time.'))}</small>`
+    ? `<label class="sample-trade"><span>${t('Sample data for')}</span><select id="sample-trade">${sampleTrades.map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join('')}</select></label><button class="button secondary" data-action="add-sample-data">${t('Add sample data')}</button><small>${esc(t('See how TiruFix works with a few example customers, products and jobs. You can remove them any time.'))}</small>`
     : hasSamples ? `<small>${esc(t('Sample data is in your app. Look around, then remove it when you add your own.'))}</small><button class="button secondary" data-action="remove-sample-data">${t('Remove sample data')}</button>` : '';
   return `<section class="setup-panel getting-started"><div class="setup-copy"><div class="eyebrow">${esc(t('{done} of {total} done', { done, total: steps.length }))}</div><h2>${t('Get started')}</h2><div class="progress"><span style="width:${Math.round(done / steps.length * 100)}%"></span></div><ol class="steps">${steps.map(step => `<li class="${step.done ? 'done' : ''}">${step.done ? `<span>${esc(step.label)}</span>` : `<button type="button" class="link-button" data-action="${step.action}">${esc(step.label)} →</button>`}</li>`).join('')}</ol></div><div class="setup-actions sample-actions">${sample}</div></section>`;
 }
 async function addSamples() {
   if (planBlocked()) return;
-  try { await addSampleData(supabaseClient, profile); data = await loadWorkspace(supabaseClient, profile); render(); toast(t('Sample data added')); }
+  const trade = document.getElementById('sample-trade')?.value || 'appliances';
+  try { await addSampleData(supabaseClient, profile, trade); data = await loadWorkspace(supabaseClient, profile); render(); toast(t('Sample data added')); }
   catch (error) { toast(errorMessage(error, t('Could not add sample data. Try again.'))); }
 }
 async function removeSamples() {
@@ -629,7 +630,7 @@ function renderOverview() {
     return `<div class="feed-line"><span class="feed-dot"></span><div class="feed-text">${doc.type === 'Invoice' ? t('{id} invoice for {name}', values) : t('{id} quotation for {name}', values)}<span class="feed-time">${shortDate(doc.date)} · ${money(totals(doc).grand)}</span></div></div>`;
   }).join('');
   page.innerHTML = `${pageHead(new Intl.DateTimeFormat(getLanguage(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(currentDate), esc(t('Good morning, {name}', { name: profile.full_name?.split(/\s+/)[0] || t('there') })), t('Here’s what’s happening across your business today.'), owner ? `<button class="button" data-action="new-sale">${icons.plus} ${t('Create quotation')}</button>` : '')}
-    <div class="metrics">${metric(esc(t('{month} sales', { month: currentMonthLabel })), money(monthTotal), `<b>${t('Invoice total')}</b> · ${t('this month')}`, icons.invoice)}${metric(t('Active customers'), data.customers.length, `<b>${t('Customer records')}</b> · ${t('all locations')}`, icons.person)}${metric(t('Open service jobs'), data.jobs.filter(item => item.status !== 'Completed').length, `<b>${t('Scheduled and in progress')}</b>`, icons.service)}${metric(t('Products in catalogue'), data.products.length, `<b>${t('Appliances, spares & accessories')}</b>`, icons.product)}</div>${setupPanel}
+    <div class="metrics">${metric(esc(t('{month} sales', { month: currentMonthLabel })), money(monthTotal), `<b>${t('Invoice total')}</b> · ${t('this month')}`, icons.invoice)}${metric(t('Active customers'), data.customers.length, `<b>${t('Customer records')}</b> · ${t('all locations')}`, icons.person)}${metric(t('Open service jobs'), data.jobs.filter(item => item.status !== 'Completed').length, `<b>${t('Scheduled and in progress')}</b>`, icons.service)}${metric(t('Products in catalogue'), data.products.length, `<b>${t('Goods and services')}</b>`, icons.product)}</div>${setupPanel}
     <div class="dash-grid"><section class="panel"><div class="panel-head"><div><div class="panel-title">${t('Sales overview')}</div><div class="panel-note">${t('Invoice value · last 12 months')}</div></div><button class="text-link" data-nav="sales">${t('View sales →')}</button></div><div class="chart-wrap"><div class="chart-summary"><strong>${money(monthTotal)}</strong><span>${esc(currentMonthLabel)}</span></div><div class="chart">${monthlySales.map((item, index) => `<div class="bar-group"><div class="bar ${index === 11 ? 'current' : ''}" style="height:${Math.max(3, Math.round(item.total / chartMaximum * 100))}%" title="${esc(item.label)}: ${money(item.total)}"></div><span class="bar-label">${esc(item.label)}</span></div>`).join('')}</div><div class="chart-legend"><span class="legend-dot"></span>${t('Revenue from invoices')}</div></div></section>
       <section class="panel"><div class="panel-head"><div><div class="panel-title">${t('Upcoming service')}</div><div class="panel-note">${t('Next scheduled visits')}</div></div><button class="text-link" data-nav="jobs">${t('All jobs →')}</button></div><div class="job-list">${jobRows}</div></section></div>
     <div class="lower-grid"><section class="panel"><div class="panel-head"><div><div class="panel-title">${t('Quick actions')}</div><div class="panel-note">${t('Common tasks, one tap away')}</div></div></div><div class="quick-grid">${quickActions}</div></section><section class="panel"><div class="panel-head"><div><div class="panel-title">${t('Recent activity')}</div><div class="panel-note">${t('Latest quotations and invoices')}</div></div>${owner ? `<button class="text-link" data-nav="sales">${t('View all →')}</button>` : ''}</div><div class="feed">${activity || `<div class="empty">${t('No recent sales activity.')}</div>`}</div></section></div>
@@ -679,7 +680,7 @@ function renderSales() {
   if (salesTab === 'Invoices') docs = docs.filter(doc => doc.type === 'Invoice');
   page.innerHTML = `${pageHead(t('Quotes, billing & tax'), t('Sales & invoices'), t('Prepare quotations and invoices with GST or as non-GST documents.'), owner ? `<div class="head-actions"><button class="button secondary" data-action="export-invoices">${t('Export invoices')}</button><button class="button" data-action="new-sale">${icons.plus} ${t('New document')}</button></div>` : '')}
     <div class="notice"><strong>${t('Tax options:')}</strong> ${t('choose GST-inclusive billing (product tax rates apply) or a non-GST document when creating a quotation or invoice.')}</div>
-    <section class="panel table-panel"><div class="tabs">${tabs.map(tab => `<button class="tab ${salesTab === tab ? 'active' : ''}" data-sales-tab="${tab}">${t(tab)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Document')}</th><th>${t('Customer')}</th><th>${t('Date')}</th><th>${t('Due date')}</th><th>${t('Tax')}</th><th>${t('Amount')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${docs.length ? docs.map(doc => `<tr><td><strong>${esc(doc.id)}</strong><div class="muted-cell">${esc(t(doc.type))}</div></td><td>${esc(customer(doc.customerId).name)}</td><td>${date(doc.date)}</td><td>${date(doc.due)}</td><td>${doc.gst ? t('GST') : t('No GST')}</td><td><strong>${money(totals(doc).grand)}</strong>${paymentNote(doc)}</td><td>${documentStatus(doc, owner)}</td><td><div class="reminder-actions">${owner && doc.type === 'Invoice' && (doc.status === 'Pending' || doc.payments?.length) ? `<button class="button secondary small-button" data-payments="${esc(doc.id)}">${t('Payments')}</button>` : ''}<button class="row-action" data-print-doc="${esc(doc.id)}" aria-label="${esc(t('Print {id}', { id: doc.id }))}" title="${esc(t('Print document'))}">${icons.download}</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="empty">${t('No documents in this view yet.')}</td></tr>`}</tbody></table></div></section>`;
+    <section class="panel table-panel"><div class="tabs">${tabs.map(tab => `<button class="tab ${salesTab === tab ? 'active' : ''}" data-sales-tab="${tab}">${t(tab)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Document')}</th><th>${t('Customer')}</th><th>${t('Date')}</th><th>${t('Due date')}</th><th>${t('Tax')}</th><th>${t('Amount')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${docs.length ? docs.map(doc => `<tr><td><strong>${esc(doc.id)}</strong><div class="muted-cell">${esc(t(doc.type))}</div></td><td>${esc(customer(doc.customerId).name)}</td><td>${date(doc.date)}</td><td>${date(doc.due)}</td><td>${doc.gst ? t('GST') : t('No GST')}</td><td><strong>${money(totals(doc).grand)}</strong>${paymentNote(doc)}</td><td>${documentStatus(doc, owner)}</td><td><div class="reminder-actions">${owner && doc.type === 'Quotation' && doc.status !== 'Cancelled' ? `<button class="button secondary small-button" data-make-invoice="${esc(doc.id)}">${t('Make invoice')}</button>` : ''}${owner && doc.type === 'Invoice' && (doc.status === 'Pending' || doc.payments?.length) ? `<button class="button secondary small-button" data-payments="${esc(doc.id)}">${t('Payments')}</button>` : ''}<button class="row-action" data-print-doc="${esc(doc.id)}" aria-label="${esc(t('Print {id}', { id: doc.id }))}" title="${esc(t('Print document'))}">${icons.download}</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="empty">${t('No documents in this view yet.')}</td></tr>`}</tbody></table></div></section>`;
 }
 // Under an invoice's amount: what has been paid so far and what is still due.
 function paymentNote(doc) {
@@ -1229,7 +1230,8 @@ function openProductForm() {
   const showStock = () => { form.querySelector('#stock-field').hidden = isService({ category: form.elements.category.value }); };
   form.elements.category.addEventListener('change', showStock);
 }
-function openSaleForm(type = 'Quotation') {
+// A new quotation or invoice; from a quotation, an invoice with its customer, items and prices.
+function openSaleForm(type = 'Quotation', from = null) {
   if (profile.role !== 'owner') { toast(t('Only the owner can create quotations or invoices')); return; }
   if (planBlocked()) return;
   if (!data.customers.length || !data.products.length) { toast(t('Add a customer and product before creating a document')); return; }
@@ -1272,6 +1274,21 @@ function openSaleForm(type = 'Quotation') {
   modal.querySelector('#docType').addEventListener('change', event => { modal.querySelector('.modal-head h2').textContent = event.target.value === 'Invoice' ? t('New invoice') : t('New quotation'); });
   modal.querySelector('#gst-check').addEventListener('change', updateTotal);
   modal.querySelector('#add-line').addEventListener('click', () => { const row = document.createElement('div'); row.className = 'line-item'; row.innerHTML = lineItem; modal.querySelector('#line-items').append(row); bindRow(row); updateTotal(); });
+  if (from) {
+    // The quotation's customer, GST choice and items, at the quoted prices and discounts.
+    const items = from.items.filter(item => data.products.some(productItem => productItem.id === item.productId));
+    modal.querySelector('#customerId').value = from.customerId;
+    modal.querySelector('#gst-check').checked = Boolean(from.gst && organization?.gstin);
+    items.forEach((item, index) => {
+      if (index) modal.querySelector('#add-line').click();
+      const row = modal.querySelectorAll('.line-item')[index];
+      row.querySelector('.sale-product').value = item.productId;
+      row.querySelector('.sale-qty').value = String(item.qty);
+      row.querySelector('.sale-price').value = String(item.price);
+      row.querySelector('.sale-discount').value = String(item.discount || 0);
+    });
+    modal.querySelector('.modal-head p').textContent = t('From quotation {id}', { id: from.id });
+  }
   updateTotal();
 }
 // Adds or updates many products at once from the dealer's price list: pasted from Excel or a CSV
@@ -1414,6 +1431,8 @@ document.addEventListener('click', event => {
   if (action === 'new-product') openProductForm();
   if (action === 'import-price-list') openImportForm();
   if (action === 'new-amc') openAmcForm();
+  const invoiceFrom = event.target.closest('[data-make-invoice]')?.dataset.makeInvoice;
+  if (invoiceFrom) openSaleForm('Invoice', data.documents.find(item => item.id === invoiceFrom));
   const paymentsFor = event.target.closest('[data-payments]')?.dataset.payments;
   if (paymentsFor) openPaymentsForm(data.documents.find(item => item.id === paymentsFor));
   const paymentDelete = event.target.closest('[data-delete-payment]')?.dataset.deletePayment;
