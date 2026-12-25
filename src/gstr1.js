@@ -24,7 +24,7 @@ export function gstDate(date) {
 }
 
 // The GST unit quantity codes for the app's units.
-const uqc = { Nos: 'NOS-NUMBERS', Pcs: 'PCS-PIECES', Set: 'SET-SETS', Box: 'BOX-BOX', Kg: 'KGS-KILOGRAMS', Ltr: 'LTR-LITRES', Mtr: 'MTR-METERS', 'Sq ft': 'SQF-SQUARE FEET', 'Sq m': 'SQM-SQUARE METERS', Roll: 'ROL-ROLLS', Bag: 'BAG-BAGS', Pair: 'PRS-PAIRS' };
+const uqc = { Nos: 'NOS-NUMBERS', Pcs: 'PCS-PIECES', Set: 'SET-SETS', Box: 'BOX-BOX', Kg: 'KGS-KILOGRAMS', Ltr: 'LTR-LITRES', Mtr: 'MTR-METERS', 'Sq ft': 'SQF-SQUARE FEET', 'Sq m': 'SQM-SQUARE METERS', Roll: 'ROL-ROLLS', Bag: 'BAG-BAGS', Pair: 'PRS-PAIRS', Ton: 'TON-TONNES', 'Cu m': 'CBM-CUBIC METERS' };
 // Services (SAC codes start 99) are reported without a unit or quantity.
 const isService = hsn => /^99/.test(String(hsn || ''));
 
