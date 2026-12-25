@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Chips } from '@/components/Chips';
 import { PaymentsCard } from '@/components/Payments';
@@ -76,6 +76,9 @@ export default function DocumentView() {
         </Card>
       ) : null}
 
+      {owner && doc.type === 'Quotation' && doc.status !== 'Cancelled' ? (
+        <Button label={t('Make invoice')} variant="secondary" onPress={() => router.push({ pathname: '/sales/new', params: { from: doc.id } })} disabled={Boolean(readOnly)} />
+      ) : null}
       {owner && doc.type === 'Invoice' && doc.status !== 'Cancelled' ? <PaymentsCard doc={doc} readOnly={readOnly || ''} /> : null}
 
       <Card>

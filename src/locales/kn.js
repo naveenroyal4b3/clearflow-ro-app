@@ -958,4 +958,11 @@ export default {
   "Appliances, RO, AC, paints, electrical, plumbing, CCTV and solar.": "ಉಪಕರಣಗಳು, RO, AC, ಬಣ್ಣಗಳು, ವಿದ್ಯುತ್, ಪ್ಲಂಬಿಂಗ್, CCTV ಮತ್ತು ಸೋಲಾರ್.",
   "Bills with HSN or SAC, GST and a UPI QR code. Take advances and part payments. Share as PDF on WhatsApp.": "HSN ಅಥವಾ SAC, GST ಮತ್ತು UPI QR ಕೋಡ್ ಇರುವ ಬಿಲ್‌ಗಳು. ಮುಂಗಡ ಮತ್ತು ಭಾಗಶಃ ಪಾವತಿ ಪಡೆಯಿರಿ. WhatsApp ನಲ್ಲಿ PDF ಹಂಚಿ.",
   "650+ products and services for every trade, with HSN or SAC and GST filled in. Or import your price list from Excel.": "ಪ್ರತಿ ವ್ಯಾಪಾರಕ್ಕೂ 650+ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು, HSN ಅಥವಾ SAC ಮತ್ತು GST ಭರ್ತಿ ಮಾಡಲಾಗಿದೆ. ಅಥವಾ ನಿಮ್ಮ ಬೆಲೆ ಪಟ್ಟಿಯನ್ನು Excel ನಿಂದ ಆಮದು ಮಾಡಿ.",
+  "Sample data for": "ಮಾದರಿ ಡೇಟಾ ಯಾವುದಕ್ಕೆ",
+  "Appliances & RO": "ಉಪಕರಣಗಳು & RO",
+  "Paint shop": "ಬಣ್ಣದ ಅಂಗಡಿ",
+  "Electrical & plumbing": "ವಿದ್ಯುತ್ & ಪ್ಲಂಬಿಂಗ್",
+  "Make invoice": "ಇನ್‌ವಾಯ್ಸ್ ಮಾಡಿ",
+  "From quotation {id}": "ಕೊಟೇಶನ್ {id} ನಿಂದ",
+  "Goods and services": "ಸರಕುಗಳು ಮತ್ತು ಸೇವೆಗಳು",
 };

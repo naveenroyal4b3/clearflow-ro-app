@@ -78,7 +78,8 @@ type DataModule = {
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
   paymentMethods: string[];
   isSample: (id: string) => boolean;
-  addSampleData: (client: SupabaseClient, profile: Profile) => Promise<unknown>;
+  addSampleData: (client: SupabaseClient, profile: Profile, trade?: string) => Promise<unknown>;
+  sampleTrades: [string, string][];
   removeSampleData: (client: SupabaseClient, organizationId: string) => Promise<number>;
   removeAppFeedback: (client: SupabaseClient, id: string) => Promise<void>;
 };
@@ -140,5 +141,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
 } = data;

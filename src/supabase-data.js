@@ -640,7 +640,13 @@ function sampleDate(days) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function sampleRecords() {
+// The kinds of sample data a business can start with, by what it sells. Labels are English, shown with t().
+export const sampleTrades = [['appliances', 'Appliances & RO'], ['paints', 'Paint shop'], ['electrical', 'Electrical & plumbing']];
+
+/** @param {string} [trade] a key of sampleTrades */
+export function sampleRecords(trade = 'appliances') {
+  if (trade === 'paints') return paintSamples();
+  if (trade === 'electrical') return electricalSamples();
   const customers = [
     { id: 'C-SAMPLE1', name: 'Ravi Kumar (sample)', phone: '00000 00001', email: '', address: 'Sample address', type: 'Residential', installed: sampleDate(-200), purifier: 'RO water purifier 8L', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
     { id: 'C-SAMPLE2', name: 'Hotel Annapurna (sample)', phone: '00000 00002', email: '', address: 'Sample address', type: 'Commercial', installed: sampleDate(-60), purifier: 'Split AC 1.5 ton', notes: 'Example business customer.', gstin: '', state: '' }
@@ -657,12 +663,53 @@ export function sampleRecords() {
   return { customers, products, jobs };
 }
 
+// A paint shop that supplies paint and does painting work, charged per sq ft.
+function paintSamples() {
+  const customers = [
+    { id: 'C-SAMPLE11', name: 'Ravi Kumar (sample)', phone: '00000 00011', email: '', address: 'Sample address', type: 'Residential', installed: '', purifier: '2BHK flat, about 1,200 sq ft', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
+    { id: 'C-SAMPLE12', name: 'Lakshmi Apartments (sample)', phone: '00000 00012', email: '', address: 'Sample address', type: 'Apartment', installed: '', purifier: 'Exterior repainting', notes: 'Example business customer.', gstin: '', state: '' }
+  ];
+  const products = [
+    { id: 'P-SAMPLE11', name: 'Interior emulsion paint (sample)', category: 'Materials', description: 'Example paint', hsn: '32091090', unit: 'Ltr', customer: 420, technician: 390, shop: 380, stock: 60, gst: 18, image: '' },
+    { id: 'P-SAMPLE12', name: 'Exterior emulsion paint (sample)', category: 'Materials', description: 'Example paint', hsn: '32091090', unit: 'Ltr', customer: 520, technician: 480, shop: 470, stock: 40, gst: 18, image: '' },
+    { id: 'P-SAMPLE13', name: 'Acrylic wall putty (sample)', category: 'Materials', description: 'Example putty', hsn: '32141000', unit: 'Kg', customer: 28, technician: 24, shop: 23, stock: 200, gst: 18, image: '' },
+    { id: 'P-SAMPLE14', name: 'Interior painting labour (per sq ft) (sample)', category: 'Services', description: 'Two coats', hsn: '9954', unit: 'Sq ft', customer: 14, technician: 12, shop: 12, stock: 0, gst: 18, image: '' },
+    { id: 'P-SAMPLE15', name: 'Putty and primer work (per sq ft) (sample)', category: 'Services', description: 'Example service', hsn: '9954', unit: 'Sq ft', customer: 10, technician: 9, shop: 9, stock: 0, gst: 18, image: '' }
+  ];
+  const jobs = [
+    { id: 'J-SAMPLE11', customerId: 'C-SAMPLE11', type: 'Site visit / measurement', date: sampleDate(1), technician: '', status: 'Scheduled', notes: 'Measure the rooms for the quotation.' },
+    { id: 'J-SAMPLE12', customerId: 'C-SAMPLE12', type: 'Painting work', date: sampleDate(4), technician: '', status: 'Scheduled', notes: 'Example job.' }
+  ];
+  return { customers, products, jobs };
+}
+
+// An electrician and plumber who sells materials and charges per point or per visit.
+function electricalSamples() {
+  const customers = [
+    { id: 'C-SAMPLE21', name: 'Ravi Kumar (sample)', phone: '00000 00021', email: '', address: 'Sample address', type: 'Residential', installed: '', purifier: 'New house wiring', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
+    { id: 'C-SAMPLE22', name: 'Hotel Annapurna (sample)', phone: '00000 00022', email: '', address: 'Sample address', type: 'Commercial', installed: '', purifier: 'Bathroom plumbing', notes: 'Example business customer.', gstin: '', state: '' }
+  ];
+  const products = [
+    { id: 'P-SAMPLE21', name: 'House wire 1.5 sq mm (sample)', category: 'Materials', description: 'Example wire', hsn: '85444999', unit: 'Mtr', customer: 25, technician: 22, shop: 21, stock: 900, gst: 18, image: '' },
+    { id: 'P-SAMPLE22', name: 'Modular switch 6A (sample)', category: 'Materials', description: 'Example switch', hsn: '85365090', unit: 'Nos', customer: 85, technician: 70, shop: 68, stock: 120, gst: 18, image: '' },
+    { id: 'P-SAMPLE23', name: 'CPVC pipe 1/2 inch (sample)', category: 'Materials', description: 'Example pipe', hsn: '39172390', unit: 'Mtr', customer: 95, technician: 85, shop: 82, stock: 150, gst: 18, image: '' },
+    { id: 'P-SAMPLE24', name: 'Electrical wiring labour (per point) (sample)', category: 'Services', description: 'Example service', hsn: '9954', unit: 'Nos', customer: 350, technician: 300, shop: 300, stock: 0, gst: 18, image: '' },
+    { id: 'P-SAMPLE25', name: 'Plumbing repair visit (sample)', category: 'Services', description: 'Example service', hsn: '9987', unit: 'Visit', customer: 300, technician: 250, shop: 250, stock: 0, gst: 18, image: '' }
+  ];
+  const jobs = [
+    { id: 'J-SAMPLE21', customerId: 'C-SAMPLE21', type: 'Electrical work', date: sampleDate(1), technician: '', status: 'Scheduled', notes: 'Example job.' },
+    { id: 'J-SAMPLE22', customerId: 'C-SAMPLE22', type: 'Plumbing work', date: sampleDate(-1), technician: '', status: 'Scheduled', notes: 'Example job, now overdue.' }
+  ];
+  return { customers, products, jobs };
+}
+
 /**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ organization_id: string }} profile
+ * @param {string} [trade] a key of sampleTrades
  */
-export async function addSampleData(client, profile) {
-  const records = sampleRecords();
+export async function addSampleData(client, profile, trade = 'appliances') {
+  const records = sampleRecords(trade);
   await saveWorkspaceRecords(client, profile, 'customers', records.customers);
   await saveWorkspaceRecords(client, profile, 'products', records.products);
   await saveWorkspaceRecords(client, profile, 'jobs', records.jobs);
@@ -676,7 +723,11 @@ export async function addSampleData(client, profile) {
  * @param {string} organizationId
  */
 export async function removeSampleData(client, organizationId) {
-  const { customers, products, jobs } = sampleRecords();
+  // Whichever kind was added: the sample records of every kind.
+  const all = sampleTrades.map(([trade]) => sampleRecords(trade));
+  const customers = all.flatMap(records => records.customers);
+  const products = all.flatMap(records => records.products);
+  const jobs = all.flatMap(records => records.jobs);
   let kept = 0;
   const remove = async (table, ids) => {
     const { error } = await client.from(table).delete().eq('organization_id', organizationId).in('id', ids);

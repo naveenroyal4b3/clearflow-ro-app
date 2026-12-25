@@ -7,7 +7,8 @@ import { Button, Card, CardTitle, colors } from './ui';
 import { errorMessage } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { addSampleData, isSample, removeSampleData } from '@/lib/shared';
+import { addSampleData, isSample, removeSampleData, sampleTrades } from '@/lib/shared';
+import { Chips } from './Chips';
 import { supabase } from '@/lib/supabase';
 
 // The owner's first steps on Home: add a product, a customer and a first quotation or invoice
@@ -17,6 +18,7 @@ export function GettingStarted() {
   const { profile, data, reload } = useSession();
   const readOnly = useReadOnlyReason();
   const [error, setError] = useState('');
+  const [trade, setTrade] = useState('appliances');
   if (profile?.role !== 'owner') return null;
 
   const real = <T extends { id: string }>(items: T[]) => items.filter(item => !isSample(item.id));
@@ -43,7 +45,7 @@ export function GettingStarted() {
   const addSamples = async () => {
     setError('');
     if (!profile) return;
-    try { await addSampleData(supabase, profile); await reload(); }
+    try { await addSampleData(supabase, profile, trade); await reload(); }
     catch (addError) { setError(errorMessage(addError, t('Could not add sample data. Try again.'))); }
   };
 
@@ -74,6 +76,8 @@ export function GettingStarted() {
       {error ? <Text style={local.error}>{error}</Text> : null}
       {empty ? (
         <>
+          <Text style={local.hint}>{t('Sample data for')}</Text>
+          <Chips label={t('Sample data for')} options={sampleTrades.map(([key]) => key)} value={trade} onChange={setTrade} format={key => t(sampleTrades.find(([value]) => value === key)?.[1] || key)} />
           <Button label={t('Add sample data')} variant="secondary" onPress={addSamples} disabled={Boolean(readOnly)} />
           <Text style={local.hint}>{t('See how TiruFix works with a few example customers, products and jobs. You can remove them any time.')}</Text>
         </>

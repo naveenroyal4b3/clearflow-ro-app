@@ -958,4 +958,11 @@ export default {
   "Appliances, RO, AC, paints, electrical, plumbing, CCTV and solar.": "ఉపకరణాలు, RO, AC, పెయింట్స్, ఎలక్ట్రికల్, ప్లంబింగ్, CCTV, సోలార్.",
   "Bills with HSN or SAC, GST and a UPI QR code. Take advances and part payments. Share as PDF on WhatsApp.": "HSN లేదా SAC, GST, UPI QR కోడ్‌తో బిల్లులు. అడ్వాన్స్, పాక్షిక చెల్లింపులు తీసుకోండి. WhatsApp లో PDF పంపండి.",
   "650+ products and services for every trade, with HSN or SAC and GST filled in. Or import your price list from Excel.": "ప్రతి వ్యాపారానికి 650+ ప్రోడక్ట్‌లు, సేవలు, HSN లేదా SAC, GST తో సిద్ధంగా. లేదా మీ ధరల జాబితాను Excel నుండి ఇంపోర్ట్ చేయండి.",
+  "Sample data for": "శాంపిల్ డేటా దేనికి",
+  "Appliances & RO": "ఉపకరణాలు & RO",
+  "Paint shop": "పెయింట్ షాప్",
+  "Electrical & plumbing": "ఎలక్ట్రికల్ & ప్లంబింగ్",
+  "Make invoice": "ఇన్‌వాయిస్ చేయండి",
+  "From quotation {id}": "కొటేషన్ {id} నుండి",
+  "Goods and services": "వస్తువులు, సేవలు",
 };

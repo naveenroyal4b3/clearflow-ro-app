@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Chips } from '@/components/Chips';
@@ -27,13 +27,18 @@ export default function NewDocument() {
   const readOnly = useReadOnlyReason();
   const product = (id: string) => data.products.find(item => item.id === id);
   const newLine = (): Line => ({ productId: '', qty: '1', price: '', discount: '0' });
-  const [type, setType] = useState<SalesDocument['type']>('Quotation');
-  const [customerId, setCustomerId] = useState('');
+  // from=<quotation id>: an invoice with the quotation's customer, items, prices and GST choice.
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const quotation = data.documents.find(item => item.id === from);
+  const quoted = (quotation?.items || []).filter(item => product(item.productId))
+    .map(item => ({ productId: item.productId, qty: String(item.qty), price: String(item.price), discount: String(item.discount || 0) }));
+  const [type, setType] = useState<SalesDocument['type']>(quotation ? 'Invoice' : 'Quotation');
+  const [customerId, setCustomerId] = useState(quotation?.customerId || '');
   const [date, setDate] = useState(today());
   const [due, setDue] = useState(plusDays(today(), 14));
   // Only a GST-registered business may charge GST.
-  const [gst, setGst] = useState(Boolean(organization?.gstin));
-  const [lines, setLines] = useState<Line[]>([newLine()]);
+  const [gst, setGst] = useState(Boolean(organization?.gstin) && (quotation ? quotation.gst : true));
+  const [lines, setLines] = useState<Line[]>(quoted.length ? quoted : [newLine()]);
   const [error, setError] = useState('');
 
   const update = (index: number, change: Partial<Line>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...change } : line));

@@ -85,3 +85,22 @@ test('every trade pack has items, and services keep no stock', () => {
   assert.ok(catalog.filter(isService).length >= 20);
   assert.ok(catalog.filter(isService).every(item => /^99/.test(item.hsn)));
 });
+
+test('sample data for each trade has customers, products and jobs, all removable as samples', async () => {
+  const { sampleRecords, sampleTrades, isSample } = await import('../src/supabase-data.js');
+  const ids = new Set();
+  for (const [trade] of sampleTrades) {
+    const records = sampleRecords(trade);
+    assert.ok(records.customers.length && records.products.length && records.jobs.length, trade);
+    for (const item of [...records.customers, ...records.products, ...records.jobs]) {
+      assert.ok(isSample(item.id), item.id);
+      assert.ok(!ids.has(item.id), `${item.id} used by two trades`);
+      ids.add(item.id);
+    }
+    for (const job of records.jobs) assert.ok(records.customers.some(customer => customer.id === job.customerId), job.id);
+  }
+  const paints = sampleRecords('paints');
+  assert.ok(paints.products.some(item => item.category === 'Services' && item.unit === 'Sq ft'));
+  assert.ok(paints.products.every(item => item.category !== 'Services' || item.stock === 0));
+  assert.equal(sampleRecords().customers[0].name, 'Ravi Kumar (sample)');
+});
