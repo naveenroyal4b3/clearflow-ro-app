@@ -74,6 +74,22 @@ export function documentTotal(doc) {
   return taxBreakup(doc.items || [], { gstEnabled: doc.gst }).total;
 }
 
+const round2 = value => Math.round(value * 100) / 100;
+
+// What has been paid on an invoice: its recorded payments (an advance, part payments), or the
+// whole total when it was marked Paid without them.
+export function amountPaid(doc) {
+  const payments = (doc.payments || []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+  if (doc.status === 'Paid') return round2(Math.max(payments, documentTotal(doc)));
+  return round2(payments);
+}
+
+// What is still to be paid on an invoice (0 once it is paid or cancelled).
+export function amountDue(doc) {
+  if (doc.type !== 'Invoice' || doc.status === 'Paid' || doc.status === 'Cancelled') return 0;
+  return round2(Math.max(0, documentTotal(doc) - amountPaid(doc)));
+}
+
 // Invoices not yet paid or cancelled, oldest due first. daysOverdue is 0 or more once the due
 // date (or, without one, the invoice date) has passed.
 export function unpaidInvoices(documents, today) {
@@ -81,8 +97,9 @@ export function unpaidInvoices(documents, today) {
     .filter(doc => doc.type === 'Invoice' && doc.status !== 'Paid' && doc.status !== 'Cancelled')
     .map(doc => {
       const due = doc.due || doc.date;
-      return { doc, due, amount: documentTotal(doc), daysOverdue: daysBetween(due, today) };
+      return { doc, due, amount: amountDue(doc), paid: amountPaid(doc), daysOverdue: daysBetween(due, today) };
     })
+    .filter(entry => entry.amount > 0)
     .sort((a, b) => a.due.localeCompare(b.due));
 }
 
@@ -110,7 +127,7 @@ export function monthReport(data, month) {
     const bill = taxBreakup(doc.items || [], { gstEnabled: doc.gst });
     sales += bill.total;
     tax += bill.total - bill.taxable;
-    if (doc.status === 'Paid') collected += bill.total;
+    collected += Math.min(bill.total, amountPaid(doc));
     byCustomer.set(doc.customerId, (byCustomer.get(doc.customerId) || 0) + bill.total);
     bill.rows.forEach(row => {
       const key = row.productId || row.name;

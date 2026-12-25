@@ -9,6 +9,7 @@ import { AmcRenewalsCard, PaymentsDueCard, ServiceDueCard } from '@/components/R
 import { PlanNotice } from '@/components/PlanNotice';
 import { money, shortDate, today, totals } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { isService } from '@/lib/catalog';
 import { useSession } from '@/lib/session';
 import { validPhone } from '@/lib/shared';
 
@@ -34,8 +35,10 @@ export default function Overview() {
   const upcoming = [...openJobs].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const overdueJobs = openJobs.filter(job => job.date < today()).length;
   const canOpenJobs = owner || profile?.role === 'technician';
-  const lowStock = data.products.filter(item => (item.stock ?? 0) < 5).length;
-  const lowestStock = [...data.products].sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0) || a.name.localeCompare(b.name)).slice(0, 5);
+  // Services (labour, visits) keep no stock.
+  const goods = data.products.filter(item => !isService(item));
+  const lowStock = goods.filter(item => (item.stock ?? 0) < 5).length;
+  const lowestStock = [...goods].sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0) || a.name.localeCompare(b.name)).slice(0, 5);
   const customerName = (id: string) => data.customers.find(item => item.id === id)?.name || t('Customer');
   const firstName = profile?.full_name?.split(/\s+/)[0] || t('there');
   const hour = now.getHours();

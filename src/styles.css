@@ -37,6 +37,10 @@ button { cursor: pointer; }
 .auth-switch { display: block; width: 100%; margin-top: 16px; border: 0; color: var(--teal); background: transparent; font-size: 12px; font-weight: 700; }
 .auth-footnote { margin-top: 18px !important; color: #98a29c !important; font-size: 11px !important; }
 .auth-language { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* Payments on an invoice. */
+.payment-list li { align-items: center; gap: 10px; }
+.payment-list .row-action { flex: none; }
+.payment-list li span, .payment-list li strong { font-size: 13px; }
 /* Price-list import. */
 .import-steps { margin: 0 0 14px; padding-left: 20px; color: #4f5f59; font-size: 13px; line-height: 1.6; }
 .import-steps .link-button { padding: 0; border: 0; background: none; color: var(--teal); font-weight: 700; text-decoration: underline; }

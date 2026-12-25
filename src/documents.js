@@ -50,6 +50,9 @@ export function documentHtml(doc, { seller, buyer, sellerState, buyerState, tax,
   const taxHead = tax.interState ? '<th>IGST</th>' : '<th>CGST</th><th>SGST</th>';
   const taxCell = (/** @type {number} */ amount, /** @type {number} */ rate) => `<td class="n">${rupees(amount)}<small>@ ${rate}%</small></td>`;
   const rows = tax.rows.map((/** @type {any} */ row, /** @type {number} */ index) => `<tr><td>${index + 1}</td><td>${esc(row.name)}</td><td>${esc(row.hsn || '—')}</td><td class="n">${row.qty} ${esc(row.unit || 'Nos')}</td><td class="n">${rupees(row.price)}</td>${hasDiscount ? `<td class="n">${row.discount ? rupees(row.discount) : '—'}</td>` : ''}<td class="n">${rupees(row.taxable)}</td>${tax.interState ? taxCell(row.igst, row.rate) : taxCell(row.cgst, row.rate / 2) + taxCell(row.sgst, row.rate / 2)}<td class="n">${rupees(row.total)}</td></tr>`).join('');
+  // Payments recorded so far (an advance, part payments); a Paid invoice is settled in full.
+  const paid = doc.status === 'Paid' ? tax.total : Math.min(tax.total, Math.round((doc.payments || []).reduce((/** @type {number} */ sum, /** @type {any} */ payment) => sum + (Number(payment.amount) || 0), 0) * 100) / 100);
+  const balance = Math.round((tax.total - paid) * 100) / 100;
   const taxTotals = tax.interState
     ? `<p><span>IGST</span><strong>${rupees(tax.igst)}</strong></p>`
     : `<p><span>CGST</span><strong>${rupees(tax.cgst)}</strong></p><p><span>SGST</span><strong>${rupees(tax.sgst)}</strong></p>`;
@@ -58,16 +61,16 @@ export function documentHtml(doc, { seller, buyer, sellerState, buyerState, tax,
 <div class="head"><div><h1>${esc(seller.name)}</h1></div><div class="meta"><h1>${title}</h1><span>${esc(doc.id)}</span><span>Date: ${printDate(doc.date)}</span><span>${doc.type === 'Quotation' ? 'Valid until' : 'Due date'}: ${printDate(doc.due)}</span></div></div>
 <div class="parties">${party('From', seller, sellerState)}${party(doc.type === 'Quotation' ? 'Quotation for' : 'Bill to', buyer, buyerState)}</div>
 ${doc.gst ? `<p>Place of supply: <strong>${esc(stateLabel(tax.placeOfSupply) || 'Not specified')}</strong> · Reverse charge: No</p>` : '<p>GST not applied to this document.</p>'}
-<table><thead><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th><th class="n">Rate</th>${hasDiscount ? '<th class="n">Discount</th>' : ''}<th class="n">Taxable value</th>${taxHead.replace(/<th>/g, '<th class="n">')}<th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="total">${hasDiscount ? `<p><span>Discount</span><strong>${rupees(tax.discount)}</strong></p>` : ''}<p><span>Taxable value</span><strong>${rupees(tax.taxable)}</strong></p>${doc.gst ? taxTotals : ''}<p class="grand"><span>Total</span><strong>${rupees(tax.total)}</strong></p></div>
+<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC</th><th class="n">Qty</th><th class="n">Rate</th>${hasDiscount ? '<th class="n">Discount</th>' : ''}<th class="n">Taxable value</th>${taxHead.replace(/<th>/g, '<th class="n">')}<th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+<div class="total">${hasDiscount ? `<p><span>Discount</span><strong>${rupees(tax.discount)}</strong></p>` : ''}<p><span>Taxable value</span><strong>${rupees(tax.taxable)}</strong></p>${doc.gst ? taxTotals : ''}<p class="grand"><span>Total</span><strong>${rupees(tax.total)}</strong></p>${paid > 0 && doc.type === 'Invoice' ? `<p><span>Paid</span><strong>${rupees(paid)}</strong></p><p class="grand"><span>Balance due</span><strong>${rupees(balance)}</strong></p>` : ''}</div>
 <p class="words">Amount in words: <strong>${amountInWords(tax.total)}</strong></p>
-${upiBlock(doc, seller, tax.total, upi)}
+${upiBlock(doc, seller, balance, upi)}
 <div class="foot"><span>This is a computer-generated document.</span><span class="sign">For ${esc(seller.name)}<br><br><br>Authorised signatory</span></div>
 </body></html>`;
 }
 
 /**
- * A scan-to-pay UPI QR code for the bill amount, on invoices that are still to be paid and only when
+ * A scan-to-pay UPI QR code for the amount still due, on invoices that are still to be paid and only when
  * the business has a UPI ID. Any UPI app (GPay, PhonePe, Paytm, BHIM) can scan it.
  * @param {any} doc
  * @param {{ name: string }} seller

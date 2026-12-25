@@ -3,6 +3,8 @@
 // products. Columns are found by their header names; without a header row they are taken in the
 // template's order. A product whose name is already in the catalogue is updated, not added twice.
 
+import { productUnits as units } from './catalog.js';
+
 /** The template a dealer can download and fill in. */
 export const priceListTemplate = [
   'Name,Category,HSN,GST %,Customer price,Technician price,Shop price,Stock,Unit',
@@ -23,7 +25,6 @@ const headerNames = {
   stock: ['stock', 'qty', 'quantity', 'openingstock', 'instock'],
   unit: ['unit', 'uom', 'units']
 };
-const units = ['Nos', 'Pcs', 'Set', 'Box', 'Kg', 'Ltr', 'Mtr'];
 const key = value => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
 
 /**
@@ -62,6 +63,8 @@ function amount(value) {
 
 function category(value, fallback) {
   const text = key(value);
+  if (/service|labour|labor|charge|work/.test(text)) return 'Services';
+  if (/material|paint|electrical|plumbing|sanitary|hardware|building/.test(text)) return 'Materials';
   if (/spare|part/.test(text)) return 'Spare parts';
   if (/access/.test(text)) return 'Accessories';
   if (text) return 'Purifiers';
@@ -102,7 +105,7 @@ export function parsePriceList(text, { existing = [], catalogItem = () => undefi
     const gst = gstText === '' ? known?.gst ?? 18 : Number(gstText) <= 1 && Number(gstText) > 0 ? Number(gstText) * 100 : Number(gstText);
     if (!Number.isFinite(gst) || gst < 0 || gst > 100) { errors.push({ line, reason: 'gst' }); return; }
     const price = field => { const value = amount(cell(field)); return Number.isFinite(value) && value >= 0 ? value : customer; };
-    const stock = Math.max(0, Math.floor(amount(cell('stock')) || 0));
+    const stock = Math.max(0, Math.round((amount(cell('stock')) || 0) * 1000) / 1000);
     const unit = units.find(value => key(value) === key(cell('unit'))) || known?.unit || 'Nos';
     const current = byName.get(name.toLowerCase()) || seen.get(name.toLowerCase());
     const product = {
@@ -113,11 +116,13 @@ export function parsePriceList(text, { existing = [], catalogItem = () => undefi
       hsn: cell('hsn').replace(/\D/g, '').slice(0, 8) || current?.hsn || known?.hsn || '',
       gst: Math.round(gst * 100) / 100,
       unit,
-      stock: cell('stock') === '' && current ? current.stock : stock,
+      stock: 0,
       customer,
       technician: price('technician'),
       shop: price('shop')
     };
+    // Services keep no stock; an update without a stock column keeps the stock there is.
+    product.stock = product.category === 'Services' ? 0 : cell('stock') === '' && current ? current.stock : stock;
     const entry = { product, update: Boolean(byName.get(name.toLowerCase())) };
     // The same name twice in one list: the later row wins.
     const before = products.findIndex(item => item.product.name.toLowerCase() === name.toLowerCase());

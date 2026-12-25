@@ -27,13 +27,14 @@ async function selectOrganization(client, table, organizationId) {
 
 export async function loadWorkspace(client, profile) {
   const organizationId = profile.organization_id;
-  const [customers, products, prices, jobs, documents, items, feedback, profiles, contracts, suppliers, bills, billItems] = await Promise.all([
+  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems] = await Promise.all([
     selectOrganization(client, 'customers', organizationId),
     selectOrganization(client, 'products', organizationId),
     selectOrganization(client, 'product_prices', organizationId),
     selectOrganization(client, 'service_jobs', organizationId),
     selectOrganization(client, 'sales_documents', organizationId),
     selectOrganization(client, 'sales_document_items', organizationId),
+    selectOrganization(client, 'document_payments', organizationId),
     selectOrganization(client, 'feedback', organizationId),
     selectOrganization(client, 'profiles', organizationId),
     // AMC contracts, suppliers and purchase bills are the owner's; other roles read none.
@@ -64,6 +65,13 @@ export async function loadWorkspace(client, profile) {
     });
   }
 
+  // Payments on each invoice (an advance, part payments), oldest first.
+  const paymentsByDocument = new Map();
+  for (const payment of [...payments].sort((a, b) => a.paid_on.localeCompare(b.paid_on) || a.created_at.localeCompare(b.created_at))) {
+    if (!paymentsByDocument.has(payment.document_id)) paymentsByDocument.set(payment.document_id, []);
+    paymentsByDocument.get(payment.document_id).push({ id: payment.id, date: payment.paid_on, amount: Number(payment.amount) || 0, method: payment.method, note: payment.note || '' });
+  }
+
   return {
     customers: customers.map(item => ({
       id: item.id,
@@ -87,7 +95,7 @@ export async function loadWorkspace(client, profile) {
       description: item.description || '',
       hsn: item.hsn_code || '',
       unit: item.unit || 'Nos',
-      stock: ['owner', 'technician'].includes(profile.role) ? item.stock : null,
+      stock: ['owner', 'technician'].includes(profile.role) ? Number(item.stock) : null,
       gst: Number(item.gst_rate),
       image: item.image_path || '',
       ...(priceByProduct.get(item.id) || {})
@@ -121,7 +129,7 @@ export async function loadWorkspace(client, profile) {
       date: bill.bill_date,
       gst: bill.gst_enabled,
       items: billItems.filter(item => item.bill_id === bill.id).sort((a, b) => a.line_no - b.line_no)
-        .map(item => ({ productId: item.product_id, qty: item.quantity, rate: Number(item.rate) || 0, gst: Number(item.gst_rate) || 0 }))
+        .map(item => ({ productId: item.product_id, qty: Number(item.quantity), rate: Number(item.rate) || 0, gst: Number(item.gst_rate) || 0 }))
     })).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
     documents: documents.map(item => ({
       id: item.id,
@@ -133,7 +141,8 @@ export async function loadWorkspace(client, profile) {
       status: item.status,
       seller: { name: item.seller_name, gstin: item.seller_gstin, address: item.seller_address, state: item.seller_state_code, phone: item.seller_phone },
       buyer: { name: item.buyer_name, gstin: item.buyer_gstin, address: item.buyer_address, state: item.buyer_state_code },
-      items: itemsByDocument.get(item.id) || []
+      items: itemsByDocument.get(item.id) || [],
+      payments: paymentsByDocument.get(item.id) || []
     })),
     feedback: feedback.map(item => ({
       id: item.id,
@@ -301,6 +310,32 @@ export async function setSalesDocumentStatus(client, documentId, status) {
   const { error } = await client.rpc('set_sales_document_status', { p_document_id: documentId, p_status: status });
   if (error) throw error;
 }
+
+/**
+ * Records a payment on an invoice: an advance, a part payment or the rest. settles marks the
+ * invoice Paid (send it when the payments now cover the total).
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ id: string, documentId: string, amount: number, date: string, method: string, note?: string, settles: boolean }} payment
+ */
+export async function recordPayment(client, payment) {
+  const { error } = await client.rpc('record_payment', {
+    p_id: payment.id, p_document_id: payment.documentId, p_amount: payment.amount, p_paid_on: payment.date, p_method: payment.method, p_note: payment.note || '', p_settles: payment.settles
+  });
+  if (error) throw error;
+}
+
+/**
+ * Deletes a payment recorded by mistake; a Paid invoice goes back to Pending.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {string} id
+ */
+export async function deletePayment(client, id) {
+  const { error } = await client.rpc('delete_payment', { p_id: id });
+  if (error) throw error;
+}
+
+/** Ways a customer pays, as stored. */
+export const paymentMethods = ['Cash', 'UPI', 'Card', 'Bank transfer', 'Cheque', 'Other'];
 
 export async function setFeedbackStatus(client, feedbackId, status) {
   const { error } = await client.rpc('set_feedback_status', {

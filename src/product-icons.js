@@ -53,6 +53,20 @@ const applianceRules = [
   ['inverter', /inverter|\bups\b|battery/]
 ];
 
+// Materials (paints, electrical, plumbing, CCTV, solar, hardware), checked before the parts rules.
+/** @type {[string, RegExp][]} */
+const materialRules = [
+  ['cctv', /cctv|camera|\bdvr\b|\bnvr\b|\bbnc\b|surveillance|door phone|biometric|hard disk/],
+  ['solar', /solar/],
+  ['bulb', /\bled\b|bulb|batten|panel light|tube light/],
+  ['wire', /\bwire|cable/],
+  ['electric', /switch|socket|\bmcb\b|rccb|distribution board|extension board|conduit|electrical/],
+  ['brush', /brush|roller|sandpaper|emery|masking tape/],
+  ['paint', /paint|emulsion|primer|distemper|putty|enamel|thinner|polish|stainer|texture|waterproof/],
+  ['sanitary', /wash basin|toilet|\bewc\b|\bsink\b|flush/],
+  ['tool', /drill|hammer|screw|anchor|fastener|hacksaw|cement|adhesive|sealant/]
+];
+
 /**
  * The kind of icon for a product.
  * @param {{ name: string, category: string }} product
@@ -60,6 +74,11 @@ const applianceRules = [
 export function productKind({ name, category }) {
   const text = name.toLowerCase();
   if (category === 'Purifiers') return applianceRules.find(([, pattern]) => pattern.test(text))?.[0] || 'purifier';
+  if (category === 'Services') return 'service';
+  if (category === 'Materials') {
+    const material = materialRules.find(([, pattern]) => pattern.test(text))?.[0];
+    if (material) return material;
+  }
   return rules.find(([, pattern]) => pattern.test(text))?.[0] || 'part';
 }
 
@@ -140,6 +159,16 @@ const art = {
   motor: `<rect x="8" y="18" width="36" height="30" rx="6" fill="#4a5560" ${o}/><path d="M14 19v28M20 19v28M26 19v28M32 19v28M38 19v28" stroke="#36404a" stroke-width="1.4"/><rect x="44" y="24" width="6" height="18" rx="2" fill="#8a98a3" ${o}/><path d="M50 33h10" stroke="#c9d3da" stroke-width="3.4" stroke-linecap="round"/><rect x="12" y="48" width="28" height="5" rx="1.5" fill="#2b3138"/><path d="M18 12h10v6H18z" fill="#c87533" ${o}/>`,
   element: `<path d="M10 14v30c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V14" fill="none" stroke="#3d5566" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 14v30c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V20c0-6 6-6 6 0v24c0 6 6 6 6 0V14" fill="none" stroke="#ff7b54" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="6" width="56" height="8" rx="2" fill="#c9d3da" ${o}/>`,
   board: `<rect x="6" y="12" width="52" height="40" rx="3" fill="#2e8b57" ${o}/><rect x="14" y="20" width="14" height="12" rx="1" fill="#2b3138"/><path d="M14 22h-3M14 26h-3M14 30h-3M28 22h3M28 26h3M28 30h3" stroke="#c9d3da" stroke-width="1.2"/><rect x="36" y="18" width="8" height="14" rx="4" fill="#2f6fb0" ${o}/><rect x="46" y="40" width="8" height="8" fill="#c9d3da" ${o}/><path d="M12 44h22l6-6M20 38h12" fill="none" stroke="#ffd166" stroke-width="1.2"/><circle cx="10" cy="16" r="1.4" fill="#c9d3da"/><circle cx="54" cy="16" r="1.4" fill="#c9d3da"/>`,
+  paint: `<path d="M12 18h40v36a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#f5f8fa" ${o}/><rect x="10" y="14" width="44" height="7" rx="2" fill="#c9d3da" ${o}/><path d="M14 17c0-9 8-13 18-13s18 4 18 13" fill="none" stroke="#3d5566" stroke-width="2.4"/><rect x="12" y="28" width="40" height="18" fill="#e8734a"/><path d="M22 21v9c0 3 4 3 4 0v-5c0-2 3-2 3 0v8c0 3 4 3 4 0v-12" fill="#e8734a" stroke="#c75a34" stroke-width="1"/><path d="M18 36h28" stroke="#fff" stroke-width="2" opacity=".5"/>`,
+  brush: `<rect x="10" y="8" width="38" height="16" rx="5" fill="#2f8fd8" ${o}/><path d="M14 12h30" stroke="#fff" stroke-width="2" opacity=".4"/><path d="M48 16h6v14H30v8" fill="none" stroke="#3d5566" stroke-width="3" stroke-linejoin="round"/><rect x="26" y="38" width="8" height="22" rx="3" fill="#b98250" ${o}/>`,
+  wire: `<circle cx="30" cy="32" r="20" fill="#e85a4f" ${o}/><circle cx="30" cy="32" r="14" fill="none" stroke="#c7443a" stroke-width="2"/><circle cx="30" cy="32" r="8" fill="#f5f8fa" ${o}/><path d="M48 40c6 2 10 8 10 16" fill="none" stroke="#e85a4f" stroke-width="3.4" stroke-linecap="round"/><path d="M56 56l2 4M58 55l3 3" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round"/>`,
+  electric: `<rect x="8" y="12" width="48" height="40" rx="5" fill="#f5f8fa" ${o}/><rect x="14" y="18" width="14" height="28" rx="2" fill="#fff" ${o}/><rect x="17" y="21" width="8" height="12" rx="1.5" fill="#dfe6ec" ${o}/><circle cx="21" cy="40" r="1.6" fill="#e85a4f"/><rect x="34" y="18" width="16" height="28" rx="2" fill="#fff" ${o}/><circle cx="38.5" cy="28" r="2" fill="#3d5566"/><circle cx="45.5" cy="28" r="2" fill="#3d5566"/><circle cx="42" cy="37" r="2.4" fill="#3d5566"/>`,
+  bulb: `<path d="M32 6c-11 0-18 8-18 17 0 7 4 11 7 15 2 3 3 5 3 8h16c0-3 1-5 3-8 3-4 7-8 7-15 0-9-7-17-18-17z" fill="#fff3c4" ${o}/><path d="M26 30c2 4 3 8 3 16M38 30c-2 4-3 8-3 16" fill="none" stroke="#e0b100" stroke-width="1.3"/><rect x="24" y="46" width="16" height="10" rx="2" fill="#c9d3da" ${o}/><path d="M24 50h16M24 53h16" stroke="#8a98a3" stroke-width="1"/><path d="M28 56h8v3h-8z" fill="#3d5566"/>`,
+  cctv: `<path d="M8 22l34-10 6 14-34 10z" fill="#f5f8fa" ${o}/><circle cx="40" cy="22" r="4" fill="#2b3138"/><circle cx="40" cy="22" r="1.5" fill="#5aa9e6"/><path d="M18 34l4 10h-6" fill="none" stroke="#3d5566" stroke-width="2.6" stroke-linejoin="round"/><rect x="6" y="44" width="16" height="12" rx="2" fill="#c9d3da" ${o}/><circle cx="14" cy="26" r="1.6" fill="#e85a4f"/>`,
+  solar: `<path d="M10 14h44l6 30H4z" fill="#1f5f99" ${o}/><path d="M24.7 14l-2 30M39.3 14l2 30M7 24h50M5.5 34h53" stroke="#9fd0f5" stroke-width="1.2"/><path d="M30 44v10M34 44v10" stroke="#3d5566" stroke-width="2.4"/><rect x="20" y="54" width="24" height="5" rx="1.5" fill="#8a98a3" ${o}/><circle cx="52" cy="8" r="4" fill="#ffd166"/>`,
+  sanitary: `<path d="M6 24h52c0 14-11 22-26 22S6 38 6 24z" fill="#f5f8fa" ${o}/><path d="M14 28c2 8 9 12 18 12s16-4 18-12" fill="#e3eef5" stroke="#9fb3c2" stroke-width="1"/><circle cx="32" cy="34" r="1.8" fill="#8a98a3"/><path d="M32 24V10h8" fill="none" stroke="#3d5566" stroke-width="3" stroke-linecap="round"/><path d="M26 46h12l-2 12h-8z" fill="#f5f8fa" ${o}/>`,
+  tool: `<path d="M36 26L14 52a4 4 0 0 1-6-6l26-22" fill="#b98250" ${o}/><path d="M30 12l16-6 12 12-6 16-8-2-6-6-6-6z" fill="#8a98a3" ${o}/><path d="M38 16l8 8" stroke="#c9d3da" stroke-width="2"/>`,
+  service: `<rect x="14" y="10" width="36" height="46" rx="4" fill="#f5f8fa" ${o}/><rect x="24" y="6" width="16" height="8" rx="2" fill="#c9d3da" ${o}/><path d="M21 26l4 4 7-8M21 40l4 4 7-8" fill="none" stroke="#2e9e6b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 28h8M36 42h8" stroke="#9fb3c2" stroke-width="2.4" stroke-linecap="round"/>`,
   part: `<circle cx="27" cy="30" r="15" fill="none" stroke="#3d5566" stroke-width="7.4"/><circle cx="27" cy="30" r="15" fill="none" stroke="#2b3138" stroke-width="5"/><path d="M18 21a13 13 0 0 1 10-5" stroke="#7b8792" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M40 40h10l6 6v8H44l-4-4z" fill="#f2f5f7" ${o}/><circle cx="48.5" cy="48.5" r="3" fill="#2f6fb0"/><rect x="8" y="48" width="22" height="7" rx="3.5" fill="#f2f5f7" ${o}/><rect x="8" y="48" width="6" height="7" rx="3" fill="#2f6fb0" ${o}/><rect x="24" y="48" width="6" height="7" rx="3" fill="#2f6fb0" ${o}/>`
 };
 
@@ -158,7 +187,7 @@ export const productKinds = Object.keys(art);
  * English names of the product types, for the platform admins' photo library (not translated).
  * @type {Record<string, string>}
  */
-export const productKindLabels = { purifier: 'Purifier', membrane: 'RO membrane', filter: 'Filter / cartridge', pump: 'Pump (booster / water)', adapter: 'Adapter / SMPS', uv: 'UV lamp', valve: 'Valve / switch', tap: 'Tap', tank: 'Tank', pipe: 'Pipe / fitting', meter: 'TDS meter', kit: 'Service kit', airpurifier: 'Air purifier', ac: 'Air conditioner', fridge: 'Refrigerator / freezer', dishwasher: 'Dishwasher', washer: 'Washing machine / dryer', microwave: 'Microwave / oven', geyser: 'Water heater (geyser)', tv: 'Television', chimney: 'Kitchen chimney', cooler: 'Air cooler', heater: 'Room heater', fan: 'Fan', mixer: 'Mixer / grinder', stove: 'Stove / induction / hob', vacuum: 'Vacuum cleaner', iron: 'Iron / steamer', personal: 'Hair dryer and personal care', kitchen: 'Kettle, toaster and small kitchen', inverter: 'Inverter / UPS / battery', stabilizer: 'Voltage stabilizer', compressor: 'Compressor', gas: 'Refrigerant gas', capacitor: 'Capacitor', remote: 'Remote', motor: 'Motor', element: 'Heating element', board: 'PCB / thermostat / timer', part: 'Other part' };
+export const productKindLabels = { purifier: 'Purifier', membrane: 'RO membrane', filter: 'Filter / cartridge', pump: 'Pump (booster / water)', adapter: 'Adapter / SMPS', uv: 'UV lamp', valve: 'Valve / switch', tap: 'Tap', tank: 'Tank', pipe: 'Pipe / fitting', meter: 'TDS meter', kit: 'Service kit', airpurifier: 'Air purifier', ac: 'Air conditioner', fridge: 'Refrigerator / freezer', dishwasher: 'Dishwasher', washer: 'Washing machine / dryer', microwave: 'Microwave / oven', geyser: 'Water heater (geyser)', tv: 'Television', chimney: 'Kitchen chimney', cooler: 'Air cooler', heater: 'Room heater', fan: 'Fan', mixer: 'Mixer / grinder', stove: 'Stove / induction / hob', vacuum: 'Vacuum cleaner', iron: 'Iron / steamer', personal: 'Hair dryer and personal care', kitchen: 'Kettle, toaster and small kitchen', inverter: 'Inverter / UPS / battery', stabilizer: 'Voltage stabilizer', compressor: 'Compressor', gas: 'Refrigerant gas', capacitor: 'Capacitor', remote: 'Remote', motor: 'Motor', element: 'Heating element', board: 'PCB / thermostat / timer', paint: 'Paint / primer / putty', brush: 'Brush / roller', wire: 'Wire / cable', electric: 'Switch / socket / MCB', bulb: 'LED light', cctv: 'CCTV / security', solar: 'Solar', sanitary: 'Sanitary ware', tool: 'Hardware / tools', service: 'Service / labour', part: 'Other part' };
 
 // Appliance types for browsing: every product belongs to one, so the catalogue and the product list
 // can be shown type by type (ACs, refrigerators, water purifiers and so on) instead of one long list. Appliances
@@ -167,11 +196,18 @@ export const productKindLabels = { purifier: 'Purifier', membrane: 'RO membrane'
 /** @type {[string, string][]} */
 export const applianceGroups = [
   ['ac', 'Air conditioners'],
+  ['security', 'CCTV & security'],
   ['care', 'Cleaning & personal care'],
   ['cooling', 'Coolers, fans & room heaters'],
+  ['electrical', 'Electrical'],
+  ['hardware', 'Hardware & tools'],
   ['power', 'Inverters, batteries & stabilizers'],
   ['kitchen', 'Kitchen appliances'],
+  ['paint', 'Paints & painting'],
+  ['plumbing', 'Plumbing & sanitary'],
   ['fridge', 'Refrigerators & freezers'],
+  ['services', 'Services'],
+  ['solar', 'Solar'],
   ['tv', 'TVs & audio'],
   ['washer', 'Washing machines & dishwashers'],
   ['heater', 'Water heaters'],
@@ -185,6 +221,13 @@ const groupOfKind = {
   purifier: 'ro', airpurifier: 'care', ac: 'ac', fridge: 'fridge', dishwasher: 'washer', washer: 'washer', microwave: 'kitchen',
   chimney: 'kitchen', stove: 'kitchen', mixer: 'kitchen', kitchen: 'kitchen', geyser: 'heater', tv: 'tv', cooler: 'cooling',
   fan: 'cooling', heater: 'cooling', vacuum: 'care', iron: 'care', personal: 'care', inverter: 'power', stabilizer: 'power', pump: 'pump'
+};
+
+// Materials, by their kind; pipes, taps, valves and tanks are plumbing.
+/** @type {Record<string, string>} */
+const groupOfMaterial = {
+  paint: 'paint', brush: 'paint', wire: 'electrical', electric: 'electrical', bulb: 'electrical', cctv: 'security', solar: 'solar',
+  sanitary: 'plumbing', pipe: 'plumbing', tap: 'plumbing', valve: 'plumbing', tank: 'plumbing', tool: 'hardware'
 };
 
 // Parts and accessories, by the appliance in their name, checked in this order.
@@ -211,6 +254,8 @@ const roPartKinds = new Set(['membrane', 'filter', 'uv', 'tap', 'tank', 'meter',
 export function applianceGroup(product) {
   const kind = productKind(product);
   if (product.category === 'Purifiers') return groupOfKind[kind] || 'other';
+  if (product.category === 'Services') return 'services';
+  if (product.category === 'Materials') return groupOfMaterial[kind] || 'hardware';
   const text = product.name.toLowerCase();
   return partGroupRules.find(([, pattern]) => pattern.test(text))?.[0] || (roPartKinds.has(kind) ? 'ro' : 'other');
 }

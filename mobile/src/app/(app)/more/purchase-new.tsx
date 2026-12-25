@@ -31,7 +31,7 @@ export default function NewPurchase() {
 
   const update = (index: number, change: Partial<Line>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...change } : line));
   const items = lines.map(line => ({ productId: line.productId, qty: Number(line.qty), rate: Number(line.rate), gst: Number(line.gst) || 0 }));
-  const linesValid = items.every(item => item.productId && Number.isInteger(item.qty) && item.qty > 0 && item.rate >= 0 && lines.every(line => line.rate.trim() !== ''));
+  const linesValid = items.every(item => item.productId && item.qty > 0 && item.rate >= 0 && lines.every(line => line.rate.trim() !== ''));
   const supplierValid = supplierId === NEW ? supplier.name.trim().length > 0 : Boolean(supplierId);
   const total = purchaseTotals({ id: '', supplierId: '', billNumber: '', date, gst, items: items.filter(item => item.productId) });
 
@@ -88,7 +88,7 @@ export default function NewPurchase() {
             options={data.products.map(item => ({ value: item.id, label: `${item.name} · ${t('{count} in stock', { count: item.stock ?? 0 })}` }))}
             onChange={productId => update(index, { productId, gst: String(product(productId)?.gst ?? 18), rate: line.rate || String(product(productId)?.shop ?? '') })} />
           <View style={local.row}>
-            <View style={ui.flex}><Field label={t('Qty')} value={line.qty} onChangeText={qty => update(index, { qty })} keyboardType="number-pad" /></View>
+            <View style={ui.flex}><Field label={t('Qty')} value={line.qty} onChangeText={qty => update(index, { qty })} keyboardType="decimal-pad" /></View>
             <View style={ui.flex}><Field label={t('Rate ₹ (before GST)')} value={line.rate} onChangeText={rate => update(index, { rate })} keyboardType="decimal-pad" /></View>
             <View style={{ width: 80 }}><Field label={t('GST %')} value={line.gst} onChangeText={value => update(index, { gst: value })} keyboardType="decimal-pad" /></View>
           </View>

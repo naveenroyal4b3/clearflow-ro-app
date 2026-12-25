@@ -23,7 +23,7 @@ type GstModule = {
 
 type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers';
 type DueService = { customer: Customer; due: string; daysLeft: number };
-type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; daysOverdue: number };
+type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
   sales: number; tax: number; collected: number; pending: number; invoices: number; quotations: number; jobsDone: number; jobsOpen: number;
   purchases: number; purchased: number; inputTax: number;
@@ -40,6 +40,9 @@ type RemindersModule = {
   amcActive: (contract: AmcContract, today: string) => boolean;
   amcRenewal: (contract: AmcContract) => AmcContract;
   purchaseTotals: (bill: PurchaseBill) => { taxable: number; tax: number; total: number };
+  documentTotal: (doc: SalesDocument) => number;
+  amountPaid: (doc: SalesDocument) => number;
+  amountDue: (doc: SalesDocument) => number;
 };
 type Gstr1Module = {
   gstr1: (documents: SalesDocument[], month: string, detailsFor: (doc: SalesDocument) => DocumentDetails) => { invoices: number; files: { name: string; text: string; rows: number }[] };
@@ -71,6 +74,9 @@ type DataModule = {
   loadBusinesses: (client: SupabaseClient) => Promise<Business[]>;
   createPurchaseBill: (client: SupabaseClient, bill: PurchaseBill) => Promise<void>;
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
+  recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
+  deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
+  paymentMethods: string[];
   isSample: (id: string) => boolean;
   addSampleData: (client: SupabaseClient, profile: Profile) => Promise<unknown>;
   removeSampleData: (client: SupabaseClient, organizationId: string) => Promise<number>;
@@ -122,7 +128,7 @@ export const { documentDetails, documentHtml, invoiceRegisterRows, invoiceRegist
 const data: DataModule = require('../../../src/supabase-data.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const reminders: RemindersModule = require('../../../src/reminders.js');
-export const { addMonths, firstServiceDate, serviceDue, unpaidInvoices, whatsappLink, monthReport, amcRenewals, amcActive, amcRenewal, purchaseTotals } = reminders;
+export const { addMonths, firstServiceDate, serviceDue, unpaidInvoices, whatsappLink, monthReport, amcRenewals, amcActive, amcRenewal, purchaseTotals, documentTotal, amountPaid, amountDue } = reminders;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const gstr1Module: Gstr1Module = require('../../../src/gstr1.js');
 export const { gstr1 } = gstr1Module;
@@ -134,5 +140,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
 } = data;

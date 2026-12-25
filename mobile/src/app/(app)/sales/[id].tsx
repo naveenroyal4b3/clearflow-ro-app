@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Chips } from '@/components/Chips';
+import { PaymentsCard } from '@/components/Payments';
 import { useReadOnlyReason } from '@/components/PlanNotice';
 import { Badge, Button, Card, CardTitle, colors, Divider, Empty, Notice, Screen, styles as ui } from '@/components/ui';
 import { detailsFor, documentStatuses, htmlFor, statusTone } from '@/lib/documents';
@@ -75,6 +76,8 @@ export default function DocumentView() {
         </Card>
       ) : null}
 
+      {owner && doc.type === 'Invoice' && doc.status !== 'Cancelled' ? <PaymentsCard doc={doc} readOnly={readOnly || ''} /> : null}
+
       <Card>
         <CardTitle title={t('Items')} />
         {tax.rows.map((row, index) => (
@@ -83,7 +86,7 @@ export default function DocumentView() {
               <Text style={[local.item, ui.flex]}>{row.name}</Text>
               <Text style={local.money}>{rupees(row.total)}</Text>
             </View>
-            <Text style={ui.hint}>{`${row.qty} ${row.unit || 'Nos'} × ${rupees(row.price)}${row.discount ? ` − ${rupees(row.discount)}` : ''}${doc.gst ? ` · GST ${row.rate}%` : ''}${row.hsn ? ` · HSN ${row.hsn}` : ''}`}</Text>
+            <Text style={ui.hint}>{`${row.qty} ${row.unit || 'Nos'} × ${rupees(row.price)}${row.discount ? ` − ${rupees(row.discount)}` : ''}${doc.gst ? ` · GST ${row.rate}%` : ''}${row.hsn ? ` · ${/^99/.test(row.hsn) ? 'SAC' : 'HSN'} ${row.hsn}` : ''}`}</Text>
           </View>
         ))}
         <Divider />

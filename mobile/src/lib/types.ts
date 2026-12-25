@@ -49,7 +49,10 @@ export type SalesDocument = {
   seller: { name: string; gstin: string; address: string; state: string; phone: string };
   buyer: { name: string; gstin: string; address: string; state: string };
   items: LineItem[];
+  // Payments recorded on an invoice: an advance, part payments or the rest.
+  payments?: Payment[];
 };
+export type Payment = { id: string; date: string; amount: number; method: string; note: string };
 export type Feedback = {
   id: string; customerId: string; type: string; priority: string; title: string; description: string; reference: string;
   name: string; phone: string; email: string; status: string; date: string; createdAt: string;
