@@ -70,7 +70,14 @@ test('trade items get their own type and drawing', () => {
   assert.equal(group('Brass bib tap'), 'plumbing');
   assert.equal(group('CCTV dome camera 2 MP'), 'security');
   assert.equal(group('Solar panel 540 W mono PERC'), 'solar');
-  assert.equal(group('Cement 50 kg'), 'hardware');
+  assert.equal(group('Cement 50 kg'), 'construction');
+  assert.equal(group('Binding wire'), 'construction');
+  assert.equal(group('Plywood 18 mm BWR'), 'interiors');
+  assert.equal(group('Vitrified floor tile 2x2 ft'), 'interiors');
+  assert.equal(group('MS grill (per kg)'), 'exteriors');
+  assert.equal(group('UPVC window (per sq ft)'), 'exteriors');
+  assert.equal(group('Wall plug and screw set'), 'hardware');
+  assert.equal(kind('Red clay bricks'), 'building');
   assert.equal(kind('Installation charges', 'Services'), 'service');
   assert.equal(group('Installation charges', 'Services'), 'services');
   // Appliances and their parts keep their types.
@@ -79,7 +86,7 @@ test('trade items get their own type and drawing', () => {
 });
 
 test('every trade pack has items, and services keep no stock', () => {
-  for (const key of ['paint', 'electrical', 'plumbing', 'security', 'solar', 'hardware', 'services']) {
+  for (const key of ['paint', 'electrical', 'plumbing', 'security', 'solar', 'hardware', 'interiors', 'exteriors', 'construction', 'services']) {
     assert.ok(catalog.some(item => applianceGroup(item) === key), key);
   }
   assert.ok(catalog.filter(isService).length >= 20);

@@ -641,12 +641,14 @@ function sampleDate(days) {
 }
 
 // The kinds of sample data a business can start with, by what it sells. Labels are English, shown with t().
-export const sampleTrades = [['appliances', 'Appliances & RO'], ['paints', 'Paint shop'], ['electrical', 'Electrical & plumbing']];
+export const sampleTrades = [['appliances', 'Appliances & RO'], ['paints', 'Paint shop'], ['electrical', 'Electrical & plumbing'], ['interiors', 'Interiors & carpentry'], ['construction', 'Construction']];
 
 /** @param {string} [trade] a key of sampleTrades */
 export function sampleRecords(trade = 'appliances') {
   if (trade === 'paints') return paintSamples();
   if (trade === 'electrical') return electricalSamples();
+  if (trade === 'interiors') return interiorSamples();
+  if (trade === 'construction') return constructionSamples();
   const customers = [
     { id: 'C-SAMPLE1', name: 'Ravi Kumar (sample)', phone: '00000 00001', email: '', address: 'Sample address', type: 'Residential', installed: sampleDate(-200), purifier: 'RO water purifier 8L', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
     { id: 'C-SAMPLE2', name: 'Hotel Annapurna (sample)', phone: '00000 00002', email: '', address: 'Sample address', type: 'Commercial', installed: sampleDate(-60), purifier: 'Split AC 1.5 ton', notes: 'Example business customer.', gstin: '', state: '' }
@@ -679,6 +681,46 @@ function paintSamples() {
   const jobs = [
     { id: 'J-SAMPLE11', customerId: 'C-SAMPLE11', type: 'Site visit / measurement', date: sampleDate(1), technician: '', status: 'Scheduled', notes: 'Measure the rooms for the quotation.' },
     { id: 'J-SAMPLE12', customerId: 'C-SAMPLE12', type: 'Painting work', date: sampleDate(4), technician: '', status: 'Scheduled', notes: 'Example job.' }
+  ];
+  return { customers, products, jobs };
+}
+
+// An interiors business: boards and hardware, and work charged per sq ft.
+function interiorSamples() {
+  const customers = [
+    { id: 'C-SAMPLE31', name: 'Ravi Kumar (sample)', phone: '00000 00031', email: '', address: 'Sample address', type: 'Residential', installed: '', purifier: '3BHK interiors: kitchen and wardrobes', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
+    { id: 'C-SAMPLE32', name: 'Sai Clinic (sample)', phone: '00000 00032', email: '', address: 'Sample address', type: 'Commercial', installed: '', purifier: 'Reception and false ceiling', notes: 'Example business customer.', gstin: '', state: '' }
+  ];
+  const products = [
+    { id: 'P-SAMPLE31', name: 'Plywood 18 mm BWR (sample)', category: 'Materials', description: 'Example board', hsn: '44123100', unit: 'Sq ft', customer: 110, technician: 98, shop: 95, stock: 640, gst: 18, image: '' },
+    { id: 'P-SAMPLE32', name: 'Soft-close cabinet hinge (sample)', category: 'Materials', description: 'Example hardware', hsn: '83021010', unit: 'Nos', customer: 180, technician: 150, shop: 145, stock: 80, gst: 18, image: '' },
+    { id: 'P-SAMPLE33', name: 'Modular kitchen (per sq ft) (sample)', category: 'Services', description: 'Carcass, shutters and fitting', hsn: '9954', unit: 'Sq ft', customer: 1450, technician: 1300, shop: 1300, stock: 0, gst: 18, image: '' },
+    { id: 'P-SAMPLE34', name: 'Wardrobe making (per sq ft) (sample)', category: 'Services', description: 'Example service', hsn: '9954', unit: 'Sq ft', customer: 1200, technician: 1100, shop: 1100, stock: 0, gst: 18, image: '' },
+    { id: 'P-SAMPLE35', name: 'False ceiling work (per sq ft) (sample)', category: 'Services', description: 'Gypsum with GI frame', hsn: '9954', unit: 'Sq ft', customer: 95, technician: 85, shop: 85, stock: 0, gst: 18, image: '' }
+  ];
+  const jobs = [
+    { id: 'J-SAMPLE31', customerId: 'C-SAMPLE31', type: 'Site visit / measurement', date: sampleDate(1), technician: '', status: 'Scheduled', notes: 'Measure the kitchen and bedrooms.' },
+    { id: 'J-SAMPLE32', customerId: 'C-SAMPLE32', type: 'Carpentry / interior work', date: sampleDate(5), technician: '', status: 'Scheduled', notes: 'Example job.' }
+  ];
+  return { customers, products, jobs };
+}
+
+// A builder or civil contractor: materials and work per sq ft, cu ft or day.
+function constructionSamples() {
+  const customers = [
+    { id: 'C-SAMPLE41', name: 'Ravi Kumar (sample)', phone: '00000 00041', email: '', address: 'Sample address', type: 'Residential', installed: '', purifier: 'G+1 house, 1,800 sq ft', notes: 'Example customer. Remove sample data when you are ready.', gstin: '', state: '' },
+    { id: 'C-SAMPLE42', name: 'Sri Lakshmi Traders (sample)', phone: '00000 00042', email: '', address: 'Sample address', type: 'Commercial', installed: '', purifier: 'Godown roofing and compound wall', notes: 'Example business customer.', gstin: '', state: '' }
+  ];
+  const products = [
+    { id: 'P-SAMPLE41', name: 'PPC cement 50 kg (sample)', category: 'Materials', description: 'Example material', hsn: '25232930', unit: 'Bag', customer: 380, technician: 360, shop: 355, stock: 120, gst: 18, image: '' },
+    { id: 'P-SAMPLE42', name: 'TMT steel bar 12 mm (sample)', category: 'Materials', description: 'Example material', hsn: '72142090', unit: 'Kg', customer: 68, technician: 64, shop: 63, stock: 2500, gst: 18, image: '' },
+    { id: 'P-SAMPLE43', name: 'River sand (sample)', category: 'Materials', description: 'Example material', hsn: '25059000', unit: 'Cu ft', customer: 55, technician: 50, shop: 50, stock: 600, gst: 5, image: '' },
+    { id: 'P-SAMPLE44', name: 'Construction contract (per sq ft) (sample)', category: 'Services', description: 'Labour and supervision', hsn: '9954', unit: 'Sq ft', customer: 450, technician: 420, shop: 420, stock: 0, gst: 18, image: '' },
+    { id: 'P-SAMPLE45', name: 'Mason labour (per day) (sample)', category: 'Services', description: 'Example service', hsn: '9954', unit: 'Day', customer: 1100, technician: 1000, shop: 1000, stock: 0, gst: 18, image: '' }
+  ];
+  const jobs = [
+    { id: 'J-SAMPLE41', customerId: 'C-SAMPLE41', type: 'Civil / construction work', date: sampleDate(2), technician: '', status: 'In progress', notes: 'Slab work for the first floor.' },
+    { id: 'J-SAMPLE42', customerId: 'C-SAMPLE42', type: 'Site visit / measurement', date: sampleDate(-1), technician: '', status: 'Scheduled', notes: 'Example job, now overdue.' }
   ];
   return { customers, products, jobs };
 }

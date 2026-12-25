@@ -68,7 +68,7 @@ export default function EditCustomer() {
       <Field label={t('Full address')} value={form.address} onChangeText={set('address')} multiline />
       <Field label={t('Customer GSTIN (business customers)')} value={form.gstin} onChangeText={set('gstin')} autoCapitalize="characters" maxLength={15} />
       <StateSelect label={t('State (place of supply)')} value={form.state} onChange={set('state')} />
-      <Field label={t('Appliance / model installed')} value={form.purifier} onChangeText={set('purifier')} />
+      <Field label={t('Product, model or site')} value={form.purifier} onChangeText={set('purifier')} />
       <DateField label={t('Installation date')} value={form.installed} onChange={set('installed')} optional maximumDate={new Date()} />
       <Select label={t('Regular service')} value={form.serviceEvery ? String(form.serviceEvery) : ''} options={serviceIntervals.map(value => ({ value, label: value ? (value === '1' ? t('Every month') : t('Every {count} months', { count: value })) : t('No regular service') }))} onChange={setInterval} />
       {form.serviceEvery ? <DateField label={t('Next service date')} value={form.nextService || ''} onChange={set('nextService')} optional /> : null}
