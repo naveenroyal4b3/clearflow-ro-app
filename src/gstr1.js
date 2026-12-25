@@ -24,7 +24,9 @@ export function gstDate(date) {
 }
 
 // The GST unit quantity codes for the app's units.
-const uqc = { Nos: 'NOS-NUMBERS', Pcs: 'PCS-PIECES', Set: 'SET-SETS', Box: 'BOX-BOX', Kg: 'KGS-KILOGRAMS', Ltr: 'LTR-LITRES', Mtr: 'MTR-METERS' };
+const uqc = { Nos: 'NOS-NUMBERS', Pcs: 'PCS-PIECES', Set: 'SET-SETS', Box: 'BOX-BOX', Kg: 'KGS-KILOGRAMS', Ltr: 'LTR-LITRES', Mtr: 'MTR-METERS', 'Sq ft': 'SQF-SQUARE FEET', 'Sq m': 'SQM-SQUARE METERS', Roll: 'ROL-ROLLS', Bag: 'BAG-BAGS', Pair: 'PRS-PAIRS' };
+// Services (SAC codes start 99) are reported without a unit or quantity.
+const isService = hsn => /^99/.test(String(hsn || ''));
 
 /**
  * @param {any[]} documents Sales documents (loadWorkspace).
@@ -45,8 +47,8 @@ export function gstr1(documents, month, detailsFor) {
     for (const row of tax.rows) {
       byRate.set(row.rate, round((byRate.get(row.rate) || 0) + row.taxable));
       const key = `${row.hsn || ''}|${row.rate}`;
-      const hsn = hsnTotals.get(key) || { hsn: row.hsn || '', name: row.name, unit: uqc[row.unit] || 'OTH-OTHERS', rate: row.rate, qty: 0, value: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0 };
-      hsn.qty += Number(row.qty) || 0;
+      const hsn = hsnTotals.get(key) || { hsn: row.hsn || '', name: row.name, unit: isService(row.hsn) ? 'NA' : uqc[row.unit] || 'OTH-OTHERS', rate: row.rate, qty: 0, value: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0 };
+      if (!isService(row.hsn)) hsn.qty += Number(row.qty) || 0;
       hsn.value += row.total;
       hsn.taxable += row.taxable;
       hsn.igst += row.igst;
@@ -68,7 +70,7 @@ export function gstr1(documents, month, detailsFor) {
   const b2cs = [['Type', 'Place Of Supply', 'Rate', 'Applicable % of Tax Rate', 'Taxable Value', 'Cess Amount', 'E-Commerce GSTIN'],
     ...[...b2csTotals.values()].sort((a, b) => a.place.localeCompare(b.place) || a.rate - b.rate).map(item => ['OE', item.place, item.rate, '', money(item.taxable), '0.00', ''])];
   const hsn = [['HSN', 'Description', 'UQC', 'Total Quantity', 'Total Value', 'Rate', 'Taxable Value', 'Integrated Tax Amount', 'Central Tax Amount', 'State/UT Tax Amount', 'Cess Amount'],
-    ...[...hsnTotals.values()].sort((a, b) => a.hsn.localeCompare(b.hsn) || a.rate - b.rate).map(item => [item.hsn, item.name, item.unit, item.qty, money(item.value), item.rate, money(item.taxable), money(item.igst), money(item.cgst), money(item.sgst), '0.00'])];
+    ...[...hsnTotals.values()].sort((a, b) => a.hsn.localeCompare(b.hsn) || a.rate - b.rate).map(item => [item.hsn, item.name, item.unit, round(item.qty), money(item.value), item.rate, money(item.taxable), money(item.igst), money(item.cgst), money(item.sgst), '0.00'])];
   return {
     invoices: invoices.length,
     files: [

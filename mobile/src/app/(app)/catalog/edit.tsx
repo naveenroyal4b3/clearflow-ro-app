@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Chips } from '@/components/Chips';
 import { useReadOnlyReason } from '@/components/PlanNotice';
 import { ProductImage } from '@/components/ProductImage';
-import { catalogItem } from '@/lib/catalog';
+import { catalogItem, isService, productCategories, productUnits } from '@/lib/catalog';
 import { Button, Card, CardTitle, colors, Field, Notice, Screen, Select, styles as ui } from '@/components/ui';
 import { errorMessage, newId } from '@/lib/format';
 import { msg, t } from '@/lib/i18n';
@@ -15,9 +15,11 @@ import { removeProductImages, saveWorkspaceRecords, uploadProductImage } from '@
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
 
-const categories = [msg('Purifiers'), msg('Accessories'), msg('Spare parts')];
+// Stored categories, shown with t(); services (labour, visits) keep no stock.
+const categories = productCategories;
+msg('Purifiers'); msg('Materials'); msg('Spare parts'); msg('Accessories'); msg('Services');
 // Unit codes are printed on GST invoices as they are.
-const units = ['Nos', 'Pcs', 'Set', 'Box', 'Kg', 'Ltr', 'Mtr'].map(value => ({ value, label: value }));
+const units = productUnits.map(value => ({ value, label: value }));
 // The GST rates in use; a product saved with another rate keeps it as an extra choice.
 const gstRates = ['0', '5', '12', '18', '28'];
 type Form = { name: string; category: string; description: string; hsn: string; unit: string; customer: string; technician: string; shop: string; stock: string; gst: string };
@@ -46,8 +48,9 @@ export default function EditProduct() {
   const shownUrl = photo ? photo.uri : removed || !oldImage ? undefined : savedUrls[oldImage];
   const hasPhoto = Boolean(photo) || (!removed && Boolean(oldImage));
   const set = (key: keyof Form) => (value: string) => setForm(current => ({ ...current, [key]: value }));
+  const service = isService(form);
   const valid = form.name.trim() && ['customer', 'technician', 'shop', 'stock'].every(key => isAmount(form[key as keyof Form]))
-    && isAmount(form.gst) && Number(form.gst) <= 100 && Number.isInteger(Number(form.stock)) && /^\d{0,8}$/.test(form.hsn.trim());
+    && isAmount(form.gst) && Number(form.gst) <= 100 && /^\d{0,8}$/.test(form.hsn.trim());
 
   const choosePhoto = async (source: 'camera' | 'library') => {
     setError('');
@@ -77,7 +80,7 @@ export default function EditProduct() {
     }
     const next: Product = {
       id: productId, name: form.name.trim(), category: form.category, description: form.description.trim(), hsn: form.hsn.trim(), unit: form.unit,
-      customer: Number(form.customer), technician: Number(form.technician), shop: Number(form.shop), stock: Number(form.stock), gst: Number(form.gst), image
+      customer: Number(form.customer), technician: Number(form.technician), shop: Number(form.shop), stock: service ? 0 : Number(form.stock), gst: Number(form.gst), image
     };
     try {
       await saveWorkspaceRecords(supabase, profile, 'products', [next]);
@@ -116,7 +119,7 @@ export default function EditProduct() {
         </View>
         <Field label={t('Description')} value={form.description} onChangeText={set('description')} />
         <View style={local.row}>
-          <View style={local.wide}><Field label={t('HSN code')} value={form.hsn} onChangeText={set('hsn')} keyboardType="number-pad" maxLength={8} placeholder={t('e.g. 8421')} /></View>
+          <View style={local.wide}><Field label={t('HSN / SAC code')} value={form.hsn} onChangeText={set('hsn')} keyboardType="number-pad" maxLength={8} placeholder={t('e.g. 8421')} /></View>
           <View style={ui.flex}><Select label={t('Unit')} value={form.unit} options={units} onChange={set('unit')} /></View>
         </View>
       </Card>
@@ -129,8 +132,8 @@ export default function EditProduct() {
         </View>
       </Card>
       <Card>
-        <CardTitle title={t('Stock & GST')} />
-        <Field label={t('Stock quantity')} value={form.stock} onChangeText={set('stock')} keyboardType="number-pad" />
+        <CardTitle title={service ? t('GST') : t('Stock & GST')} />
+        {service ? null : <Field label={t('Stock quantity')} value={form.stock} onChangeText={set('stock')} keyboardType="decimal-pad" />}
         <View style={ui.field}>
           <Text style={ui.label}>{t('GST rate')}</Text>
           <Chips label={t('GST rate')} options={gstRates.includes(form.gst) ? gstRates : [...gstRates, form.gst]} value={form.gst} onChange={set('gst')} format={rate => `${rate}%`} />

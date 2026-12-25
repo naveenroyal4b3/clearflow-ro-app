@@ -11,10 +11,11 @@ import { msg, t } from '@/lib/i18n';
 import { useProductImageUrls } from '@/lib/productImages';
 import { useSession } from '@/lib/session';
 import { applianceGroup, groupsIn, photoCredits } from '@/lib/shared';
+import { isService, productCategories } from '@/lib/catalog';
 import type { Product } from '@/lib/types';
 import { headerWithFeedback } from '@/components/FeedbackButton';
 
-const categories = [msg('All'), msg('Purifiers'), msg('Accessories'), msg('Spare parts')] as const;
+msg('All'); msg('Purifiers'); msg('Materials'); msg('Spare parts'); msg('Accessories'); msg('Services');
 type Tier = 'customer' | 'technician' | 'shop';
 
 // The owner sees all three price lists; everyone else sees only their own (enforced in the database).
@@ -24,7 +25,10 @@ export default function Catalog() {
   const owner = profile?.role === 'owner';
   const canViewStock = owner || profile?.role === 'technician';
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<(typeof categories)[number]>('All');
+  const [category, setCategory] = useState('All');
+  // Only the categories this business has products in.
+  const used = productCategories.filter(value => data.products.some(item => item.category === value));
+  const categories = ['All', ...(used.length ? used : ['Purifiers', 'Accessories', 'Spare parts'])];
   const [type, setType] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const tier: Tier = profile?.role === 'technician' || profile?.role === 'shop' ? profile.role : 'customer';
@@ -101,9 +105,9 @@ export default function Catalog() {
               <ProductImage product={item} url={item.image ? imageUrls[item.image] : undefined} />
               <View style={ui.flex}>
                 <Text style={local.title}>{item.name}</Text>
-                <Text style={local.note}>{`${t(item.category)}${item.hsn ? ` · HSN ${item.hsn}` : ''} · GST ${item.gst}% · ${item.unit}`}</Text>
+                <Text style={local.note}>{`${t(item.category)}${item.hsn ? ` · ${isService(item) ? 'SAC' : 'HSN'} ${item.hsn}` : ''} · GST ${item.gst}% · ${item.unit}`}</Text>
               </View>
-              {canViewStock ? <Badge label={t('{count} in stock', { count: item.stock ?? 0 })} tone={(item.stock ?? 0) < 5 ? 'warning' : 'good'} /> : null}
+              {isService(item) ? <Badge label={t('Service')} tone="neutral" /> : canViewStock ? <Badge label={t('{count} in stock', { count: item.stock ?? 0 })} tone={(item.stock ?? 0) < 5 ? 'warning' : 'good'} /> : null}
             </View>
             {item.description ? <Text style={local.note} numberOfLines={2}>{item.description}</Text> : null}
             {owner ? (

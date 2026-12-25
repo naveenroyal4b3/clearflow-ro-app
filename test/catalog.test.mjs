@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, catalogBrands, catalogItem, searchCatalog } from '../src/catalog.js';
+import { catalog, catalogBrands, catalogItem, productCategories, productUnits, searchCatalog } from '../src/catalog.js';
 
 test('every catalogue item is complete and valid for a GST invoice', () => {
   assert.ok(catalog.length > 100);
@@ -9,10 +9,11 @@ test('every catalogue item is complete and valid for a GST invoice', () => {
     assert.ok(item.brand && item.name, JSON.stringify(item));
     assert.ok(!names.has(item.name.toLowerCase()), `duplicate: ${item.name}`);
     names.add(item.name.toLowerCase());
-    assert.ok(['Purifiers', 'Accessories', 'Spare parts'].includes(item.category), item.name);
+    assert.ok(productCategories.includes(item.category), item.name);
     assert.match(item.hsn, /^\d{4,8}$/, item.name);
     assert.ok([0, 5, 12, 18, 28].includes(item.gst), item.name);
-    assert.ok(['Nos', 'Pcs', 'Set', 'Box', 'Kg', 'Ltr', 'Mtr'].includes(item.unit), item.name);
+    assert.ok(productUnits.includes(item.unit), item.name);
+    if (item.category === 'Services') assert.match(item.hsn, /^99/, item.name);
     // Product names are limited to what the database accepts and fit on an invoice line.
     assert.ok(item.name.length <= 120, item.name);
   }

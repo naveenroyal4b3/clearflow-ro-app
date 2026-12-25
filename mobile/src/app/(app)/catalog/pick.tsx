@@ -11,7 +11,7 @@ import { msg, t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
 const allBrands = msg('All brands');
-const categories = [msg('All'), msg('Purifiers'), msg('Spare parts'), msg('Accessories')] as const;
+const categories = [msg('All'), msg('Purifiers'), msg('Materials'), msg('Spare parts'), msg('Accessories'), msg('Services')] as const;
 
 // Step one of adding a product: pick it from the ready-made catalogue (name, HSN and GST filled in),
 // or start an empty product for anything not listed.
