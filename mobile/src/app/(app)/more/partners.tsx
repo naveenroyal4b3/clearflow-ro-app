@@ -15,7 +15,7 @@ function lastMonths(now: Date) {
     return { key, label: new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' }).format(date) };
   });
 }
-const tone = (status: string) => status === 'Converted' ? 'good' as const : status === 'Trial' || status.startsWith('Paid, in') ? 'warning' as const : status.includes('lapsed') || status === 'Trial ended' ? 'bad' as const : 'neutral' as const;
+const tone = (status: string) => status === 'Paying' ? 'good' as const : status === 'Trial' ? 'warning' as const : 'bad' as const;
 const whatsapp = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}`;
 
 // Partners (businesses whose referral code others signed up with), their businesses and the
@@ -60,7 +60,7 @@ export default function Partners() {
             {error ? <Notice tone="error">{error}</Notice> : null}
             <Chips label="Month" options={months.map(item => item.key)} value={month} onChange={setMonth} format={key => months.find(item => item.key === key)?.label || key} />
             <Text style={local.total}>{`${money(due)} due for ${label}`}</Text>
-            <Text style={local.note}>{`₹${commissionRules.oneTime} once a business is still on a plan ${commissionRules.qualifyDays} days after its first payment, plus ${commissionRules.share * 100}% of its payments for ${commissionRules.months} months. Pay by the 10th of the next month.`}</Text>
+            <Text style={local.note}>{`${commissionRules.share * 100}% of each payment a partner's business makes in its first ${commissionRules.months} months, counted in the month it was paid. Pay by the 10th of the next month.`}</Text>
           </View>
         }
         ListEmptyComponent={loading ? undefined : <Empty text="No business has signed up with a referral code yet." />}
@@ -70,7 +70,7 @@ export default function Partners() {
             <View style={local.top}>
               <View style={ui.flex}>
                 <Text style={local.title}>{item.name}</Text>
-                <Text style={local.note}>{`Code ${item.code} · ${item.businesses.length} signed up · ${item.converted} converted · ${item.trials} on trial`}</Text>
+                <Text style={local.note}>{`Code ${item.code} · ${item.businesses.length} signed up · ${item.paying} paying · ${item.trials} on trial`}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={local.money}>{money(item.due)}</Text>

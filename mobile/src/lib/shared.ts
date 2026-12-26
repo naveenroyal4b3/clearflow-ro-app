@@ -50,11 +50,11 @@ export type PartnerSaleRow = {
   trial_ends_at: string; paid_until: string | null; plan_interval: string | null;
   first_paid_at: string | null; payments: { id: string; amount: number; paid_at: string }[];
 };
-type CommissionLine = { kind: 'one-time' | 'share'; amount: number; on: string; note: string };
+type CommissionLine = { amount: number; on: string; note: string };
 type BusinessCommission = { row: PartnerSaleRow; status: string; lines: CommissionLine[]; paidTotal: number; earned: number; due: number };
 type PartnersModule = {
-  commissionRules: { oneTime: number; share: number; months: number; qualifyDays: number };
-  partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; converted: number; trials: number }[];
+  commissionRules: { share: number; months: number };
+  partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; paying: number; trials: number }[];
 };
 type Gstr1Module = {
   gstr1: (documents: SalesDocument[], month: string, detailsFor: (doc: SalesDocument) => DocumentDetails) => { invoices: number; files: { name: string; text: string; rows: number }[] };
