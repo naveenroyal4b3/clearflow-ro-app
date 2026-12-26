@@ -7,7 +7,7 @@ import { Button, Card, CardTitle, colors } from './ui';
 import { errorMessage } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { addSampleData, isSample, removeSampleData, sampleTrades } from '@/lib/shared';
+import { addSampleData, isSample, removeSampleData, sampleTradeFor, sampleTrades } from '@/lib/shared';
 import { Chips } from './Chips';
 import { supabase } from '@/lib/supabase';
 
@@ -15,16 +15,16 @@ import { supabase } from '@/lib/supabase';
 // (sample records don't count). Hidden once all three are done and no sample data is left. A new
 // business can add sample data to look around first, and remove it later.
 export function GettingStarted() {
-  const { profile, data, reload } = useSession();
+  const { profile, data, reload, organization } = useSession();
   const readOnly = useReadOnlyReason();
   const [error, setError] = useState('');
-  const [trade, setTrade] = useState('appliances');
+  const [trade, setTrade] = useState(() => sampleTradeFor(organization?.business_types));
   if (profile?.role !== 'owner') return null;
 
   const real = <T extends { id: string }>(items: T[]) => items.filter(item => !isSample(item.id));
   const hasSamples = [...data.customers, ...data.products, ...data.jobs].some(item => isSample(item.id));
   const steps: { label: string; done: boolean; href: Href }[] = [
-    { label: t('Add your first product'), done: real(data.products).length > 0, href: '/catalog/pick' },
+    { label: t('Add your first product'), done: real(data.products).length > 0, href: '/catalog/bulk' },
     { label: t('Add your first customer'), done: real(data.customers).length > 0, href: '/customers/edit' },
     { label: t('Create your first quotation or invoice'), done: data.documents.length > 0, href: '/sales/new' }
   ];
@@ -35,7 +35,7 @@ export function GettingStarted() {
   const open = (step: (typeof steps)[number]) => {
     if (readOnly) { Alert.alert(t('Not available'), readOnly); return; }
     // A bill needs a customer and a product first.
-    if (step.href === '/sales/new' && (!data.customers.length || !data.products.length)) {
+    if (step.href === '/sales/new' && !data.products.length) {
       Alert.alert(t('Add a customer and a product first'), t('A quotation or invoice needs at least one customer and one product.'));
       return;
     }

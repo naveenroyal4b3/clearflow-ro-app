@@ -21,6 +21,11 @@
 // Interiors, exteriors, construction and home services (December 2026): sand and aggregate at 5%;
 // bricks at 5% (check: clay bricks have a special scheme); construction work at 18% under 9954
 // (residential projects may qualify for lower rates); cleaning and pest control under 9985.
+// Packaged drinking water: 20 L jars at 5% since September 2025, smaller bottles at 18%; delivery
+// charges (9965) and dispenser rental (9973) to be checked with the accountant.
+// Groceries and daily needs: the rates from September 2025 (packed staples, oils, tea, biscuits,
+// soaps and toothpaste 5%; salt, milk, eggs and bread nil; detergents and cleaners 18%). Loose,
+// unlabelled staples are nil: the store changes the rate for those.
 /** @type {import('./catalog.js').CatalogItem[]} */
 export default [
   {"brand":"A. O. Smith","name":"A. O. Smith Intelli UV","category":"Purifiers","hsn":"84212120","gst":18,"unit":"Nos"},
@@ -740,5 +745,46 @@ export default [
   {"brand":"Generic","name":"Pest control service","category":"Services","hsn":"9985","gst":18,"unit":"Visit"},
   {"brand":"Generic","name":"Home deep cleaning","category":"Services","hsn":"9985","gst":18,"unit":"Visit"},
   {"brand":"Generic","name":"Water tank cleaning","category":"Services","hsn":"9985","gst":18,"unit":"Visit"},
-  {"brand":"Generic","name":"Borewell drilling (per ft)","category":"Services","hsn":"9954","gst":18,"unit":"Ft"}
+  {"brand":"Generic","name":"Borewell drilling (per ft)","category":"Services","hsn":"9954","gst":18,"unit":"Ft"},
+  {"brand":"Generic","name":"Packaged drinking water 20 L can","category":"Materials","hsn":"22011010","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Packaged drinking water 1 L bottle (case of 12)","category":"Materials","hsn":"22011010","gst":18,"unit":"Box"},
+  {"brand":"Generic","name":"Packaged drinking water 500 ml bottle (case of 24)","category":"Materials","hsn":"22011010","gst":18,"unit":"Box"},
+  {"brand":"Generic","name":"Packaged drinking water 250 ml bottle (case of 48)","category":"Materials","hsn":"22011010","gst":18,"unit":"Box"},
+  {"brand":"Generic","name":"Empty 20 L water jar (PET)","category":"Materials","hsn":"39233090","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Water jar caps (pack of 100)","category":"Materials","hsn":"39235090","gst":18,"unit":"Box"},
+  {"brand":"Generic","name":"Shrink labels for water bottles (roll)","category":"Materials","hsn":"39232990","gst":18,"unit":"Roll"},
+  {"brand":"Generic","name":"Manual water jar pump","category":"Materials","hsn":"84138190","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Water jar stand","category":"Materials","hsn":"73239990","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Water dispenser rental (per month)","category":"Services","hsn":"9973","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Water jar delivery charges (per trip)","category":"Services","hsn":"9965","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Rice (packed, per kg)","category":"Groceries","hsn":"10063090","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Wheat atta (packed, per kg)","category":"Groceries","hsn":"11010000","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Toor dal (packed, per kg)","category":"Groceries","hsn":"07136000","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Moong dal (packed, per kg)","category":"Groceries","hsn":"07133100","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Chana dal (packed, per kg)","category":"Groceries","hsn":"07132000","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Sugar (per kg)","category":"Groceries","hsn":"17019990","gst":5,"unit":"Kg"},
+  {"brand":"Generic","name":"Iodised salt 1 kg","category":"Groceries","hsn":"25010020","gst":0,"unit":"Pkt"},
+  {"brand":"Generic","name":"Sunflower oil 1 L","category":"Groceries","hsn":"15121910","gst":5,"unit":"Ltr"},
+  {"brand":"Generic","name":"Groundnut oil 1 L","category":"Groceries","hsn":"15089010","gst":5,"unit":"Ltr"},
+  {"brand":"Generic","name":"Ghee 500 ml","category":"Groceries","hsn":"04059020","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Tea powder 250 g","category":"Groceries","hsn":"09024020","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Coffee powder 100 g","category":"Groceries","hsn":"09012190","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Turmeric powder 100 g","category":"Groceries","hsn":"09103020","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Chilli powder 100 g","category":"Groceries","hsn":"09042211","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Milk packet 500 ml","category":"Groceries","hsn":"04012000","gst":0,"unit":"Pkt"},
+  {"brand":"Generic","name":"Bread loaf","category":"Groceries","hsn":"19059010","gst":0,"unit":"Nos"},
+  {"brand":"Generic","name":"Eggs (tray of 30)","category":"Groceries","hsn":"04072100","gst":0,"unit":"Nos"},
+  {"brand":"Generic","name":"Biscuits packet","category":"Groceries","hsn":"19053100","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Instant noodles packet","category":"Groceries","hsn":"19023010","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Namkeen 200 g","category":"Groceries","hsn":"21069099","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Chocolate bar","category":"Groceries","hsn":"18069010","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Bathing soap","category":"Groceries","hsn":"34011190","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Toothpaste 100 g","category":"Groceries","hsn":"33061020","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Shampoo 180 ml","category":"Groceries","hsn":"33051090","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Hair oil 200 ml","category":"Groceries","hsn":"33059011","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Detergent powder 1 kg","category":"Groceries","hsn":"34022010","gst":18,"unit":"Pkt"},
+  {"brand":"Generic","name":"Dishwash bar","category":"Groceries","hsn":"34022090","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Floor cleaner 1 L","category":"Groceries","hsn":"34022090","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Agarbatti packet","category":"Groceries","hsn":"33074100","gst":5,"unit":"Pkt"},
+  {"brand":"Generic","name":"Home delivery charges","category":"Services","hsn":"9968","gst":18,"unit":"Nos"}
 ];

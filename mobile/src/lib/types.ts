@@ -24,6 +24,8 @@ export type Organization = {
   state_code: string;
   phone: string;
   upi_id?: string;
+  // Types of business (keys of trades in ../src/trades.js).
+  business_types?: string[];
   trial_ends_at?: string | null;
   paid_until?: string | null;
   created_at?: string;

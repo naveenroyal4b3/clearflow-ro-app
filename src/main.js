@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
 import { catalog, catalogItem, isService, productCategories, productUnits } from './catalog.js';
 import { parsePriceList, priceListTemplate } from './price-import.js';
+import { catalogFor, jobTypesFor, sampleTradeFor, trades } from './trades.js';
 import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
@@ -40,7 +41,7 @@ msg('Invoice'); msg('Quotation');
 msg('Purifiers'); msg('Accessories'); msg('Spare parts'); msg('Materials'); msg('Services');
 msg('Cash'); msg('UPI'); msg('Card'); msg('Bank transfer'); msg('Cheque');
 // Appliance types (applianceGroups in product-icons.js), shown with t().
-msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('Appliances & RO'); msg('Paint shop'); msg('Electrical & plumbing'); msg('Interiors & carpentry'); msg('Construction'); msg('Exteriors, glass & roofing'); msg('Interiors & furniture'); msg('Electrical'); msg('Hardware & tools'); msg('Paints & painting'); msg('Plumbing & sanitary'); msg('Solar'); msg('Water purifiers'); msg('Air conditioners'); msg('Refrigerators & freezers'); msg('Washing machines & dishwashers'); msg('TVs & audio'); msg('Kitchen appliances'); msg('Water heaters'); msg('Coolers, fans & room heaters'); msg('Cleaning & personal care'); msg('Inverters, batteries & stabilizers'); msg('Water pumps'); msg('Other');
+msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('AC & refrigeration'); msg('Glass, aluminium & fabrication'); msg('Home services'); msg('Packaged drinking water'); msg('General & provisional store'); msg('Groceries & daily needs'); msg('Groceries'); msg('Walk-in customer'); msg('Paints & painting'); msg('Appliances & RO'); msg('Paint shop'); msg('Electrical & plumbing'); msg('Interiors & carpentry'); msg('Construction'); msg('Exteriors, glass & roofing'); msg('Interiors & furniture'); msg('Electrical'); msg('Hardware & tools'); msg('Paints & painting'); msg('Plumbing & sanitary'); msg('Solar'); msg('Water purifiers'); msg('Air conditioners'); msg('Refrigerators & freezers'); msg('Washing machines & dishwashers'); msg('TVs & audio'); msg('Kitchen appliances'); msg('Water heaters'); msg('Coolers, fans & room heaters'); msg('Cleaning & personal care'); msg('Inverters, batteries & stabilizers'); msg('Water pumps'); msg('Other');
 msg('Active'); msg('Inactive');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
@@ -196,7 +197,7 @@ function landingPage(card) {
   ];
   const shots = [['1-overview', t('Your whole business, one screen.')], ['2-reminders', t('Never miss a service or payment.')], ['4-invoice', t('GST bills with a UPI QR.')], ['6-report', t('Know your month in numbers.')]];
   return `<header class="landing-top"><div class="auth-brand"><div class="brand-mark">${icons.brand}</div><div><div class="brand-name">tirufix</div><div class="brand-caption">${t('SERVICE · SALES · STOCK')}</div></div></div><nav class="landing-links"><a href="#landing-pricing">${t('Pricing')}</a><a href="${esc(supportLink(t('Hi TiruFix, I would like to know more about the app.')))}" target="_blank" rel="noopener">${t('WhatsApp us')}</a><a href="${appLinks.play}" target="_blank" rel="noopener">${t('Android app')}</a></nav></header>
-    <section class="landing-hero"><div class="landing-copy"><div class="eyebrow">${t('For businesses that sell, install and service')}</div><h2>${t('GST bills, service jobs and stock in one app')}</h2><p>${t('TiruFix helps dealers and service businesses bill faster, remind customers on WhatsApp and never lose track of a service visit.')}</p><ul class="landing-points"><li>${t('Appliances, RO, AC, paints, electrical, plumbing, CCTV, solar, interiors, exteriors and construction.')}</li><li>${t('7 days free. No card needed.')}</li><li>${t('Works on Android phones and on the web.')}</li><li>${t('In English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ and മലയാളം.')}</li></ul></div>${card}<div class="landing-demo"><video src="./landing/tirufix-demo.mp4" poster="./landing/demo-poster.jpg" controls preload="none" playsinline width="360" height="640" aria-label="${esc(t('Watch the 1-minute demo'))}"></video><div><h3>${t('Watch the 1-minute demo')}</h3><p>${t('Invoices, reminders, service jobs and reports, with a sample appliance business.')}</p><button class="button" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></div></div></section>
+    <section class="landing-hero"><div class="landing-copy"><div class="eyebrow">${t('For businesses that sell, install and service')}</div><h2>${t('GST bills, service jobs and stock in one app')}</h2><p>${t('TiruFix helps dealers and service businesses bill faster, remind customers on WhatsApp and never lose track of a service visit.')}</p><ul class="landing-points"><li>${t('Appliances, RO, AC, paints, electrical, plumbing, CCTV, solar, interiors, construction, packaged water and general stores.')}</li><li>${t('7 days free. No card needed.')}</li><li>${t('Works on Android phones and on the web.')}</li><li>${t('In English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ and മലയാളം.')}</li></ul></div>${card}<div class="landing-demo"><video src="./landing/tirufix-demo.mp4" poster="./landing/demo-poster.jpg" controls preload="none" playsinline width="360" height="640" aria-label="${esc(t('Watch the 1-minute demo'))}"></video><div><h3>${t('Watch the 1-minute demo')}</h3><p>${t('Invoices, reminders, service jobs and reports, with a sample appliance business.')}</p><button class="button" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></div></div></section>
     <section class="landing-section"><h2>${t('Everything a dealer needs')}</h2><div class="landing-features">${features.map(([icon, title, text]) => `<div class="landing-feature"><span class="metric-icon">${icon}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`).join('')}</div></section>
     <section class="landing-section"><h2>${t('See it in action')}</h2><div class="landing-shots">${shots.map(([file, alt]) => `<img src="./landing/${file}.jpg" alt="${esc(alt)}" width="432" height="768" loading="lazy">`).join('')}</div></section>
     <section class="landing-section" id="landing-pricing"><h2>${t('Simple pricing')}</h2><p class="landing-note">${t('One plan with every feature. Your technicians, shops and customers are included.')}</p><div class="landing-prices"><div class="landing-price"><span>${t('Monthly')}</span><strong>${t(planPrices.monthly)}</strong></div><div class="landing-price best"><span>${t('Yearly')}</span><strong>${t(planPrices.yearly)}</strong><small>${t('About two months free')}</small></div></div><button class="button landing-cta" type="button" data-start-trial>${t('Start your 7-day free trial')}</button></section>
@@ -529,7 +530,7 @@ function gettingStartedPanel() {
   const real = items => items.filter(item => !isSample(item.id));
   const hasSamples = [...data.customers, ...data.products, ...data.jobs].some(item => isSample(item.id));
   const steps = [
-    { label: t('Add your first product'), done: real(data.products).length > 0, action: 'new-product' },
+    { label: t('Add your first product'), done: real(data.products).length > 0, action: 'add-from-catalogue' },
     { label: t('Add your first customer'), done: real(data.customers).length > 0, action: 'new-customer' },
     { label: t('Create your first quotation or invoice'), done: data.documents.length > 0, action: 'new-sale' }
   ];
@@ -537,7 +538,7 @@ function gettingStartedPanel() {
   if (done === steps.length && !hasSamples) return '';
   const empty = !data.customers.length && !data.products.length;
   const sample = empty
-    ? `<label class="sample-trade"><span>${t('Sample data for')}</span><select id="sample-trade">${sampleTrades.map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join('')}</select></label><button class="button secondary" data-action="add-sample-data">${t('Add sample data')}</button><small>${esc(t('See how TiruFix works with a few example customers, products and jobs. You can remove them any time.'))}</small>`
+    ? `<label class="sample-trade"><span>${t('Sample data for')}</span><select id="sample-trade">${sampleTrades.map(([key, label]) => `<option value="${key}" ${key === sampleTradeFor(organization?.business_types) ? 'selected' : ''}>${esc(t(label))}</option>`).join('')}</select></label><button class="button secondary" data-action="add-sample-data">${t('Add sample data')}</button><small>${esc(t('See how TiruFix works with a few example customers, products and jobs. You can remove them any time.'))}</small>`
     : hasSamples ? `<small>${esc(t('Sample data is in your app. Look around, then remove it when you add your own.'))}</small><button class="button secondary" data-action="remove-sample-data">${t('Remove sample data')}</button>` : '';
   return `<section class="setup-panel getting-started"><div class="setup-copy"><div class="eyebrow">${esc(t('{done} of {total} done', { done, total: steps.length }))}</div><h2>${t('Get started')}</h2><div class="progress"><span style="width:${Math.round(done / steps.length * 100)}%"></span></div><ol class="steps">${steps.map(step => `<li class="${step.done ? 'done' : ''}">${step.done ? `<span>${esc(step.label)}</span>` : `<button type="button" class="link-button" data-action="${step.action}">${esc(step.label)} →</button>`}</li>`).join('')}</ol></div><div class="setup-actions sample-actions">${sample}</div></section>`;
 }
@@ -610,7 +611,7 @@ function renderOverview() {
   });
   const chartMaximum = Math.max(1, ...monthlySales.map(item => item.total));
   const owner = profile.role === 'owner';
-  const setupPanel = owner ? gettingStartedPanel() : '';
+  const setupPanel = owner ? businessTypesPanel() + gettingStartedPanel() : '';
   const quickActions = owner
     ? `<button class="quick-action" data-action="new-customer">${icons.person}<span>${t('Add customer')}</span></button><button class="quick-action" data-action="new-job">${icons.service}<span>${t('Schedule service')}</span></button><button class="quick-action" data-action="new-sale">${icons.invoice}<span>${t('New quotation')}</span></button><button class="quick-action" data-nav="catalog">${icons.product}<span>${t('View catalogue')}</span></button>`
     : profile.role === 'technician'
@@ -950,7 +951,7 @@ function renderCatalog() {
   if (!types.some(([key]) => key === catalogType)) catalogType = 'all';
   const products = inTab.filter(item => catalogType === 'all' || applianceGroup(item) === catalogType);
   const tier = esc(t(roleView));
-  page.innerHTML = `${pageHead(t('Products & pricing'), t('Product catalogue'), t('Products, materials and services · prices shown for {tier} access', { tier }), owner || platformAdmin ? `<div class="head-actions">${platformAdmin ? '<button class="button secondary" data-action="open-photo-library">Catalogue photos</button>' : ''}${owner ? `<button class="button secondary" data-action="import-price-list">${icons.download} ${t('Import price list')}</button><button class="button" data-action="new-product">${icons.plus} ${t('Add product')}</button>` : ''}</div>` : '')}
+  page.innerHTML = `${pageHead(t('Products & pricing'), t('Product catalogue'), t('Products, materials and services · prices shown for {tier} access', { tier }), owner || platformAdmin ? `<div class="head-actions">${platformAdmin ? '<button class="button secondary" data-action="open-photo-library">Catalogue photos</button>' : ''}${owner ? `<button class="button secondary" data-action="import-price-list">${icons.download} ${t('Import price list')}</button><button class="button secondary" data-action="new-product">${icons.plus} ${t('Add product')}</button><button class="button" data-action="add-from-catalogue">${icons.plus} ${t('Add from ready-made list')}</button>` : ''}</div>` : '')}
     <div class="notice">${owner ? t('Previewing {tier} pricing. Each signed-in role can only retrieve its own price tier.', { tier: `<strong>${tier}</strong>` }) : t('Showing the {tier} prices assigned to your account.', { tier: `<strong>${tier}</strong>` })}</div>
     <section class="panel" style="margin-bottom:15px"><div class="tabs">${tabs.map(tab => `<button class="tab ${catalogTab === tab ? 'active' : ''}" data-catalog-tab="${tab}">${t(tab)}</button>`).join('')}</div>${types.length > 1 ? `<div class="tabs type-tabs" aria-label="${esc(t('Type'))}">${[['all', 'All types'], ...types].map(([key, label]) => `<button class="tab ${catalogType === key ? 'active' : ''}" data-catalog-type="${key}">${esc(t(label))}</button>`).join('')}</div>` : ''}</section>
     <div class="product-grid">${products.length ? products.map((item, index) => `<article class="product"><div class="product-top"><div class="product-art ${productPhotoLink(item) ? 'photo' : index % 3 === 1 ? 'blue' : index % 3 === 2 ? 'gold' : ''}">${productArt(item)}</div><span class="category">${esc(t(item.category))}</span></div><div class="product-info"><h3>${esc(item.name)}</h3><p>${esc(item.description)}</p><div class="product-price"><div><span>${t('{tier} price', { tier })}</span><strong>${money(price(item))}</strong></div>${isService(item) ? `<span>${esc(t('Service · per {unit}', { unit: item.unit || 'Nos' }))}</span>` : owner || profile.role === 'technician' ? `<span>${esc(t('{count} in stock', { count: item.stock }))}</span>` : ''}</div>${owner ? `<div class="price-other"><span>${t('Customer')} <b>${money(item.customer)}</b></span><span>${t('Tech')} <b>${money(item.technician)}</b></span><span>${t('Shop')} <b>${money(item.shop)}</b></span></div>` : ''}</div></article>`).join('') : `<div class="empty">${t('No products in this category.')}</div>`}</div>`;
@@ -1048,7 +1049,7 @@ function openJobForm(existing, preset = {}) {
   const jobStatuses = [msg('Scheduled'), msg('In progress'), msg('Completed'), msg('Cancelled')];
   const formBody = technicianMode
     ? `<div class="form-grid"><div class="field"><label>${t('Customer')}</label><input value="${esc(customer(item.customerId).name)}" disabled></div><div class="field"><label>${t('Service type')}</label><input value="${esc(t(item.type))}" disabled></div><div class="field full"><label for="status">${t('Update status')}</label><select name="status" id="status">${option('In progress', item.status === 'In progress')}${option('Completed', item.status === 'Completed')}</select></div><div class="field full"><label for="notes">${t('Service notes')}</label><textarea id="notes" name="notes">${esc(item.notes || '')}</textarea></div></div>`
-    : `<div class="form-grid"><div class="field full"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${customerOptions(item.customerId)}</select></div><div class="field"><label for="type">${t('Service type *')}</label><select id="type" name="type" required>${jobTypes.map(type => option(type, item.type === type)).join('')}</select></div><div class="field"><label for="date">${t('Visit date *')}</label><input id="date" name="date" type="date" required value="${esc(item.date || new Date().toISOString().slice(0, 10))}"></div><div class="field"><label for="technician">${t('Technician')}</label><input id="technician" name="technician" list="technician-list" value="${esc(item.technician || '')}"><datalist id="technician-list">${data.accounts.filter(account => account.role === 'Technician').map(account => `<option value="${esc(account.name)}"></option>`).join('')}</datalist></div><div class="field"><label for="status">${t('Status')}</label><select name="status" id="status">${jobStatuses.map(status => option(status, item.status === status)).join('')}</select></div><div class="field full"><label for="notes">${t('Job notes')}</label><textarea id="notes" name="notes">${esc(item.notes || '')}</textarea></div></div>`;
+    : `<div class="form-grid"><div class="field full"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${customerOptions(item.customerId)}</select></div><div class="field"><label for="type">${t('Service type *')}</label><select id="type" name="type" required>${jobTypesFor(jobTypes, organization?.business_types).map(type => option(type, item.type === type)).join('')}</select></div><div class="field"><label for="date">${t('Visit date *')}</label><input id="date" name="date" type="date" required value="${esc(item.date || new Date().toISOString().slice(0, 10))}"></div><div class="field"><label for="technician">${t('Technician')}</label><input id="technician" name="technician" list="technician-list" value="${esc(item.technician || '')}"><datalist id="technician-list">${data.accounts.filter(account => account.role === 'Technician').map(account => `<option value="${esc(account.name)}"></option>`).join('')}</datalist></div><div class="field"><label for="status">${t('Status')}</label><select name="status" id="status">${jobStatuses.map(status => option(status, item.status === status)).join('')}</select></div><div class="field full"><label for="notes">${t('Job notes')}</label><textarea id="notes" name="notes">${esc(item.notes || '')}</textarea></div></div>`;
   showModal(technicianMode ? t('Update service job') : existing ? t('Edit service job') : t('Schedule service'), t('Installation, maintenance and repair visits'), formBody, technicianMode ? t('Save update') : existing ? t('Save changes') : t('Schedule job'), async form => {
     const value = Object.fromEntries(form.entries());
     if (technicianMode) {
@@ -1166,12 +1167,93 @@ function openBusinessReport(month) {
   document.getElementById('report-month').addEventListener('change', event => openBusinessReport(event.target.value));
   document.querySelectorAll('[data-gstr1]').forEach(button => button.addEventListener('click', () => downloadText(gstFiles.files[Number(button.dataset.gstr1)])));
 }
+// The owner's types of business: asked once on the overview, changed in Business details. They
+// decide which ready-made products, job types and sample data the business sees first.
+function businessTypeChecks(selected = []) {
+  return `<div class="trade-checks">${trades.map(([key, label]) => `<label class="trade-check"><input type="checkbox" name="trade" value="${key}" ${selected.includes(key) ? 'checked' : ''}> <span>${esc(t(label))}</span></label>`).join('')}</div>`;
+}
+function businessTypesPanel() {
+  if (organization?.business_types?.length) return '';
+  return `<section class="setup-panel business-types"><div class="setup-copy"><div class="eyebrow">${t('Set up your app')}</div><h2>${t('What type of business do you have?')}</h2><p class="panel-note">${esc(t('Choose all that apply. TiruFix then shows you the right ready-made products and job types.'))}</p>${businessTypeChecks()}</div><div class="setup-actions"><button class="button" type="button" data-action="save-business-types">${t('Save')}</button></div></section>`;
+}
+async function saveBusinessTypes(button) {
+  const types = [...document.querySelectorAll('.business-types input[name="trade"]:checked')].map(input => input.value);
+  if (!types.length) { toast(t('Choose at least one type of business.')); return; }
+  if (planBlocked()) return;
+  button.disabled = true;
+  try { organization = await setBusinessTypes(supabaseClient, profile.organization_id, types); render(); toast(t('Saved. Add your products from the ready-made list.')); }
+  catch (error) { button.disabled = false; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+// Add many ready-made products at once: tick the ones the business sells, then give each a price.
+function openCatalogPicker(types = organization?.business_types || []) {
+  if (profile.role !== 'owner') return;
+  if (planBlocked()) return;
+  const have = new Set(data.products.map(item => item.name.trim().toLowerCase()));
+  const items = catalogFor(types);
+  const groups = new Map();
+  items.forEach((item, index) => {
+    const key = applianceGroup(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ item, index });
+  });
+  const groupName = key => applianceGroups.find(([value]) => value === key)?.[1] || 'Other';
+  const lists = [...groups.entries()].map(([key, entries]) => `<details class="pick-group" ${groups.size <= 3 ? 'open' : ''}><summary><span>${esc(t(groupName(key)))}</span><small>${esc(t('{count} items', { count: entries.length }))}</small><button type="button" class="link-button" data-pick-all="${key}">${t('Select all')}</button></summary><div class="pick-list" data-group="${key}">${entries.map(({ item, index }) => {
+    const added = have.has(item.name.toLowerCase());
+    return `<label class="pick-item ${added ? 'added' : ''}" data-name="${esc(item.name.toLowerCase())}"><input type="checkbox" value="${index}" ${added ? 'disabled' : ''}> <span>${esc(item.name)}</span><small>${added ? t('Added') : `${esc(item.unit)} · GST ${item.gst}%`}</small></label>`;
+  }).join('')}</div></details>`).join('');
+  showModal(t('Add from ready-made list'), t('Tick the products and services you sell. You set the prices next.'), `<div class="field full"><label>${t('Type of business')}</label>${businessTypeChecks(types)}</div><div class="toolbar pick-search"><div class="search">${icons.search}<input id="pick-search" placeholder="${esc(t('Search, e.g. emulsion, MCB, plywood'))}"></div><span class="role-tag" id="pick-count">${esc(t('{count} selected', { count: 0 }))}</span></div><div class="pick-groups">${lists || `<p class="empty">${t('No ready-made items for these types.')}</p>`}</div>`, t('Next: set prices'), async (values, form) => {
+    const chosen = [...form.querySelectorAll('.pick-list input:checked')].map(input => items[Number(input.value)]);
+    if (!chosen.length) throw new Error(t('Tick at least one product.'));
+    openPriceStep(chosen);
+  }, true);
+  const modal = document.getElementById('modal-root');
+  const count = () => { modal.querySelector('#pick-count').textContent = t('{count} selected', { count: modal.querySelectorAll('.pick-list input:checked').length }); };
+  modal.querySelectorAll('.pick-list input').forEach(input => input.addEventListener('change', count));
+  modal.querySelectorAll('[data-pick-all]').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault();
+    const boxes = [...modal.querySelectorAll(`.pick-list[data-group="${button.dataset.pickAll}"] input:not(:disabled)`)].filter(input => !input.closest('.pick-item').hidden);
+    const all = boxes.every(input => input.checked);
+    boxes.forEach(input => { input.checked = !all; });
+    count();
+  }));
+  // Changing the types shows their items (what is ticked so far is kept only within the same types).
+  modal.querySelectorAll('.trade-check input').forEach(input => input.addEventListener('change', () => {
+    openCatalogPicker([...modal.querySelectorAll('.trade-check input:checked')].map(box => box.value));
+  }));
+  modal.querySelector('#pick-search').addEventListener('input', event => {
+    const words = event.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    modal.querySelectorAll('.pick-item').forEach(row => { row.hidden = !words.every(word => row.dataset.name.includes(word)); });
+    modal.querySelectorAll('.pick-group').forEach(group => {
+      const shown = [...group.querySelectorAll('.pick-item')].some(row => !row.hidden);
+      group.hidden = !shown;
+      if (words.length && shown) group.open = true;
+    });
+  });
+}
+function openPriceStep(chosen) {
+  const rows = chosen.map((item, index) => `<tr><td><strong>${esc(item.name)}</strong><div class="muted-cell">${esc(t(item.category))} · ${esc(item.hsn)} · GST ${item.gst}%</div></td><td><input class="price-input" name="price-${index}" type="number" min="0.01" step="any" inputmode="decimal" placeholder="${esc(t('₹ per {unit}', { unit: item.unit }))}" aria-label="${esc(t('Price of {name}', { name: item.name }))}"></td><td>${isService(item) ? `<span class="muted-cell">${t('Service')}</span>` : `<input class="price-input" name="stock-${index}" type="number" min="0" step="any" value="0" aria-label="${esc(t('Stock of {name}', { name: item.name }))}">`}</td></tr>`).join('');
+  showModal(t('Set prices'), t('Your selling price to customers. Items left without a price are not added.'), `<div class="table-scroll"><table class="price-table"><thead><tr><th>${t('Product')}</th><th>${t('Price (₹)')}</th><th>${t('Stock')}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="panel-note">${esc(t('Technician and shop prices start the same; change them any time in the catalogue.'))}</p>`, t('Add products'), async values => {
+    const products = chosen.map((item, index) => {
+      const price = Number(values.get(`price-${index}`));
+      if (!(price > 0)) return null;
+      return { id: `P-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, name: item.name, category: item.category, description: '', hsn: item.hsn, unit: item.unit, gst: item.gst, image: '', stock: isService(item) ? 0 : Math.max(0, Number(values.get(`stock-${index}`)) || 0), customer: price, technician: price, shop: price };
+    }).filter(Boolean);
+    if (!products.length) throw new Error(t('Enter a price for at least one product.'));
+    for (let start = 0; start < products.length; start += 100) await save('products', products.slice(start, start + 100));
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render();
+    const skipped = chosen.length - products.length;
+    toast(skipped ? t('{count} products added. {skipped} without a price were left out.', { count: products.length, skipped }) : t('{count} products added', { count: products.length }));
+  }, true);
+}
 // The seller details printed on quotations and GST invoices.
 function openBusinessForm() {
   if (profile.role !== 'owner') { toast(t('Only the owner can change business details')); return; }
   const item = organization || {};
-  showModal(t('Business details'), t('Printed as the seller on quotations and GST invoices'), `<div class="form-grid"><div class="field full"><label for="name">${t('Business name *')}</label><input id="name" name="name" required maxlength="160" value="${esc(item.name || '')}"></div><div class="field"><label for="gstin">${t('GSTIN')}</label><input id="gstin" name="gstin" maxlength="15" value="${esc(item.gstin || '')}"></div><div class="field"><label for="state">${t('State')}</label><select id="state" name="state">${stateOptions(item.state_code || '')}</select></div><div class="field full"><label for="address">${t('Business address')}</label><textarea id="address" name="address" maxlength="300">${esc(item.address || '')}</textarea></div><div class="field"><label for="phone">${t('Business phone')}</label><div class="phone-row"><input name="country_code" aria-label="${t('Country code')}" inputmode="tel" maxlength="5" value="${esc(splitPhone(item.phone).code)}"><input id="phone" name="phone" type="tel" required inputmode="tel" maxlength="18" value="${esc(splitPhone(item.phone).number)}"></div></div><div class="field"><label for="upi">${t('UPI ID (optional)')}</label><input id="upi" name="upi" autocapitalize="none" autocomplete="off" maxlength="320" placeholder="name@okhdfcbank" value="${esc(item.upi_id || '')}"><small>${t('Unpaid invoices show a scan-to-pay QR code for the bill amount.')}</small></div></div>`, t('Save details'), async form => {
+  showModal(t('Business details'), t('Printed as the seller on quotations and GST invoices'), `<div class="form-grid"><div class="field full"><label for="name">${t('Business name *')}</label><input id="name" name="name" required maxlength="160" value="${esc(item.name || '')}"></div><div class="field"><label for="gstin">${t('GSTIN')}</label><input id="gstin" name="gstin" maxlength="15" value="${esc(item.gstin || '')}"></div><div class="field"><label for="state">${t('State')}</label><select id="state" name="state">${stateOptions(item.state_code || '')}</select></div><div class="field full"><label for="address">${t('Business address')}</label><textarea id="address" name="address" maxlength="300">${esc(item.address || '')}</textarea></div><div class="field"><label for="phone">${t('Business phone')}</label><div class="phone-row"><input name="country_code" aria-label="${t('Country code')}" inputmode="tel" maxlength="5" value="${esc(splitPhone(item.phone).code)}"><input id="phone" name="phone" type="tel" required inputmode="tel" maxlength="18" value="${esc(splitPhone(item.phone).number)}"></div></div><div class="field"><label for="upi">${t('UPI ID (optional)')}</label><input id="upi" name="upi" autocapitalize="none" autocomplete="off" maxlength="320" placeholder="name@okhdfcbank" value="${esc(item.upi_id || '')}"><small>${t('Unpaid invoices show a scan-to-pay QR code for the bill amount.')}</small></div><div class="field full"><label>${t('Type of business')}</label>${businessTypeChecks(item.business_types || [])}</div></div>`, t('Save details'), async form => {
+    const businessTypes = form.getAll('trade').map(String);
     const values = Object.fromEntries(form.entries());
+    values.businessTypes = businessTypes;
     values.phone = joinPhone(values.country_code, values.phone);
     if (!validPhone(values.phone)) throw new Error(t('Enter a valid mobile number and country code.'));
     if (values.upi.trim() && !validUpi(values.upi)) throw new Error(t('Enter a valid UPI ID, for example name@okhdfcbank.'));
@@ -1234,12 +1316,12 @@ function openProductForm() {
 function openSaleForm(type = 'Quotation', from = null) {
   if (profile.role !== 'owner') { toast(t('Only the owner can create quotations or invoices')); return; }
   if (planBlocked()) return;
-  if (!data.customers.length || !data.products.length) { toast(t('Add a customer and product before creating a document')); return; }
+  if (!data.products.length) { toast(t('Add a product before creating a document')); return; }
   const options = data.products.map(item => `<option value="${esc(item.id)}" data-price="${price(item)}">${esc(item.name)} · ${money(price(item))}</option>`).join('');
   const lineItem = `<div class="field"><label>${t('Product')}</label><select name="productId" class="sale-product">${options}</select></div><div class="field"><label>${t('Qty')}</label><input name="qty" class="sale-qty" type="number" min="0.01" step="any" value="1" required></div><div class="field"><label>${t('Unit price ₹')}</label><input name="price" class="sale-price" type="number" min="0" value="${price(data.products[0])}" required></div><div class="field"><label>${t('Discount ₹')}</label><input name="discount" class="sale-discount" type="number" min="0" step="0.01" value="0"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
   // Only a GST-registered business may charge GST on an invoice.
   const gstHint = organization?.gstin ? '' : `<small>${t('Add your GSTIN in Accounts → Business details to charge GST on invoices.')}</small>`;
-  showModal(type === 'Invoice' ? t('New invoice') : t('New quotation'), t('Choose a customer, products and GST treatment'), `<div class="form-grid"><div class="field"><label for="docType">${t('Document type')}</label><select id="docType" name="docType"><option value="Quotation" ${type === 'Quotation' ? 'selected' : ''}>${t('Quotation')}</option><option value="Invoice" ${type === 'Invoice' ? 'selected' : ''}>${t('Invoice')}</option></select></div><div class="field"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${customerOptions()}</select></div><div class="field"><label for="date">${t('Document date')}</label><input id="date" name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="due">${t('Valid until / due date')}</label><input id="due" name="due" type="date" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"></div><div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item">${lineItem}</div></div><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add line item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" ${organization?.gstin ? 'checked' : ''}> ${t('Apply GST at each product’s rate')}</label>${gstHint}</div><div class="field full"><div class="invoice-total" id="sale-total"></div></div></div>`, t('Save document'), async (values, form) => {
+  showModal(type === 'Invoice' ? t('New invoice') : t('New quotation'), t('Choose a customer, products and GST treatment'), `<div class="form-grid"><div class="field"><label for="docType">${t('Document type')}</label><select id="docType" name="docType"><option value="Quotation" ${type === 'Quotation' ? 'selected' : ''}>${t('Quotation')}</option><option value="Invoice" ${type === 'Invoice' ? 'selected' : ''}>${t('Invoice')}</option></select></div><div class="field"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${data.customers.some(item => item.id === walkInCustomerId) ? '' : `<option value="${walkInCustomerId}">${t('Walk-in customer')}</option>`}${customerOptions()}</select></div><div class="field"><label for="date">${t('Document date')}</label><input id="date" name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="due">${t('Valid until / due date')}</label><input id="due" name="due" type="date" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"></div><div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item">${lineItem}</div></div><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add line item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" ${organization?.gstin ? 'checked' : ''}> ${t('Apply GST at each product’s rate')}</label>${gstHint}</div><div class="field full"><div class="invoice-total" id="sale-total"></div></div></div>`, t('Save document'), async (values, form) => {
     const ids = form.querySelectorAll('.sale-product');
     const quantities = form.querySelectorAll('.sale-qty');
     const prices = form.querySelectorAll('.sale-price');
@@ -1247,6 +1329,7 @@ function openSaleForm(type = 'Quotation', from = null) {
     const items = [...ids].map((select, index) => ({ productId: select.value, qty: Number(quantities[index].value), price: Number(prices[index].value), discount: Number(discounts[index].value) || 0 }));
     if (items.some(item => !(item.qty > 0) || item.price < 0)) { toast(t('Check item quantities and prices')); return; }
     if (items.some(item => item.discount < 0 || item.discount > item.qty * item.price)) { toast(t('A discount cannot be more than the line amount')); return; }
+    if (values.get('customerId') === walkInCustomerId) await ensureWalkInCustomer(supabaseClient, profile, data.customers);
     const document = { type: values.get('docType'), customerId: values.get('customerId'), date: values.get('date'), due: values.get('due'), items, gst: values.has('gst') };
     await createSalesDocument(supabaseClient, document);
     data = await loadWorkspace(supabaseClient, profile);
@@ -1429,6 +1512,8 @@ document.addEventListener('click', event => {
   if (serviceFor) openJobForm(null, { customerId: serviceFor, type: 'Service / cleaning' });
   if (action === 'new-sale') openSaleForm();
   if (action === 'new-product') openProductForm();
+  if (action === 'add-from-catalogue') openCatalogPicker();
+  if (action === 'save-business-types') saveBusinessTypes(event.target.closest('[data-action]'));
   if (action === 'import-price-list') openImportForm();
   if (action === 'new-amc') openAmcForm();
   const invoiceFrom = event.target.closest('[data-make-invoice]')?.dataset.makeInvoice;

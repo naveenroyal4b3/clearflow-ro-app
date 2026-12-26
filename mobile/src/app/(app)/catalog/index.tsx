@@ -44,7 +44,7 @@ export default function Catalog() {
 
   const add = () => {
     if (readOnly) { Alert.alert(t('Can’t add products'), readOnly); return; }
-    router.push('/catalog/pick');
+    router.push('/catalog/bulk');
   };
 
   return (
