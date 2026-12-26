@@ -37,6 +37,27 @@ button { cursor: pointer; }
 .auth-switch { display: block; width: 100%; margin-top: 16px; border: 0; color: var(--teal); background: transparent; font-size: 12px; font-weight: 700; }
 .auth-footnote { margin-top: 18px !important; color: #98a29c !important; font-size: 11px !important; }
 .auth-language { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* Types of business and the ready-made list. */
+.trade-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.trade-check { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); font-size: 13px; cursor: pointer; }
+.trade-check:has(input:checked) { border-color: var(--teal); background: var(--teal-pale); color: var(--teal-dark); font-weight: 700; }
+.trade-check input { accent-color: var(--teal); margin: 0; }
+.field .trade-check input { width: 16px; height: 16px; min-height: 0; padding: 0; flex: none; }
+.business-types { border-color: var(--teal); }
+.pick-search { margin: 10px 0; }
+.pick-groups { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; }
+.pick-group { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.pick-group summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.pick-group summary small { color: var(--muted); font-weight: 400; flex: 1; }
+.pick-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; padding: 4px 12px 12px; }
+.pick-item { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.pick-item:hover { background: var(--canvas); }
+.pick-item span { flex: 1; min-width: 0; }
+.pick-item small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.pick-item.added { opacity: .55; }
+.pick-item input { accent-color: var(--teal); }
+.price-table input.price-input { width: 110px; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+@media (max-width: 640px) { .pick-list { grid-template-columns: minmax(0, 1fr); } .price-table input.price-input { width: 86px; } }
 /* The sample data picker on Get started. */
 .sample-trade { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .sample-trade select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font: inherit; color: var(--ink); }

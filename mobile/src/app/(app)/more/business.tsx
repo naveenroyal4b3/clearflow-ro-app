@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
+import { TradeChips } from '@/components/BusinessTypes';
 import { StateSelect } from '@/components/StateSelect';
-import { Button, Field, Notice, Screen } from '@/components/ui';
+import { Button, Field, Notice, Screen, styles as ui } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -13,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 export default function BusinessDetails() {
   const { organization, profile, offlineSince, setOrganization } = useSession();
   const [form, setForm] = useState({ name: organization?.name || '', gstin: organization?.gstin || '', address: organization?.address || '', state: organization?.state_code || '', code: splitPhone(organization?.phone).code, phone: splitPhone(organization?.phone).number, upi: organization?.upi_id || '' });
+  const [types, setTypes] = useState<string[]>(organization?.business_types || []);
   const [error, setError] = useState('');
   const set = (key: keyof typeof form) => (value: string) => setForm(current => ({ ...current, [key]: value }));
   if (profile?.role !== 'owner' || !organization) return <Screen><Notice>{t('Only the business owner can change business details.')}</Notice></Screen>;
@@ -23,7 +25,7 @@ export default function BusinessDetails() {
     if (!validPhone(phone)) { setError(t('Enter a valid mobile number and country code.')); return; }
     if (form.upi.trim() && !validUpi(form.upi)) { setError(t('Enter a valid UPI ID, for example name@okhdfcbank.')); return; }
     try {
-      setOrganization(await updateOrganization(supabase, organization.id, { ...form, phone, state: form.state || stateFromGstin(form.gstin) }));
+      setOrganization(await updateOrganization(supabase, organization.id, { ...form, phone, state: form.state || stateFromGstin(form.gstin), businessTypes: types }));
       router.back();
     } catch (saveError) {
       setError(errorMessage(saveError, t('Save failed. Try again.')));
@@ -43,6 +45,10 @@ export default function BusinessDetails() {
         <View style={{ flex: 1 }}><Field label={t('Business phone')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={18} /></View>
       </View>
       <Field label={t('UPI ID (optional)')} value={form.upi} onChangeText={set('upi')} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder="name@okhdfcbank" hint={t('Unpaid invoices show a scan-to-pay QR code for the bill amount.')} />
+      <View style={{ gap: 8 }}>
+        <Text style={ui.label}>{t('Type of business')}</Text>
+        <TradeChips value={types} onChange={setTypes} />
+      </View>
       <Button label={t('Save details')} onPress={save} disabled={Boolean(offlineSince) || form.name.trim().length < 2} />
     </Screen>
   );

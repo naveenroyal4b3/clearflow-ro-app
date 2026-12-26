@@ -9,7 +9,7 @@ import { Button, Card, CardTitle, colors, Field, Notice, Screen, Select, styles 
 import { errorMessage, money, today } from '@/lib/format';
 import { msg, t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { createSalesDocument, taxBreakup } from '@/lib/shared';
+import { createSalesDocument, ensureWalkInCustomer, taxBreakup, walkInCustomerId } from '@/lib/shared';
 import { supabase } from '@/lib/supabase';
 import type { SalesDocument } from '@/lib/types';
 
@@ -23,7 +23,7 @@ function plusDays(date: string, days: number) {
 }
 
 export default function NewDocument() {
-  const { data, organization, reload } = useSession();
+  const { data, organization, profile, reload } = useSession();
   const readOnly = useReadOnlyReason();
   const product = (id: string) => data.products.find(item => item.id === id);
   const newLine = (): Line => ({ productId: '', qty: '1', price: '', discount: '0' });
@@ -62,6 +62,7 @@ export default function NewDocument() {
   const save = async () => {
     setError('');
     try {
+      if (customerId === walkInCustomerId && profile) await ensureWalkInCustomer(supabase, profile, data.customers);
       const id = await createSalesDocument(supabase, { type, customerId, date, due, gst, items: parsed });
       await reload();
       router.replace({ pathname: '/sales/[id]', params: { id } });
@@ -76,7 +77,7 @@ export default function NewDocument() {
       {readOnly ? <Notice tone="warning">{readOnly}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Chips label={t('Document type')} options={types} value={type} onChange={setType} />
-      <Select label={t('Customer *')} value={customerId} options={data.customers.map(item => ({ value: item.id, label: `${item.name} · ${item.phone}` }))} onChange={setCustomerId} placeholder={t('Choose customer')} />
+      <Select label={t('Customer *')} value={customerId} options={[...(data.customers.some(item => item.id === walkInCustomerId) ? [] : [{ value: walkInCustomerId, label: t('Walk-in customer') }]), ...data.customers.map(item => ({ value: item.id, label: item.id === walkInCustomerId ? t('Walk-in customer') : `${item.name} · ${item.phone}` }))]} onChange={setCustomerId} placeholder={t('Choose customer')} />
       <DateField label={t('Document date')} value={date} onChange={setDate} />
       <DateField label={type === 'Quotation' ? t('Valid until') : t('Due date')} value={due} onChange={setDue} optional />
 

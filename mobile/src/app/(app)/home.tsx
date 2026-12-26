@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, CardTitle, colors, Empty, Heading, styles as ui } from '@/components/ui';
+import { BusinessTypesCard } from '@/components/BusinessTypes';
 import { GettingStarted } from '@/components/GettingStarted';
 import { AmcRenewalsCard, PaymentsDueCard, ServiceDueCard } from '@/components/Reminders';
 import { PlanNotice } from '@/components/PlanNotice';
@@ -65,6 +66,7 @@ export default function Overview() {
           {canViewStock ? <Metric label={t('Low stock')} value={String(lowStock)} alert={lowStock > 0} onPress={() => router.push('/catalog')} /> : <Metric label={t('Customers')} value={String(data.customers.length)} />}
         </View>
 
+        <BusinessTypesCard />
         <GettingStarted />
         <ServiceDueCard />
         <PaymentsDueCard />

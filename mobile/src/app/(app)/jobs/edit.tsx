@@ -7,7 +7,7 @@ import { Button, Card, CardTitle, Field, Notice, Screen, Select, styles } from '
 import { errorMessage, newId, today } from '@/lib/format';
 import { msg, t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { saveWorkspaceRecords } from '@/lib/shared';
+import { jobTypesFor, saveWorkspaceRecords } from '@/lib/shared';
 import { supabase } from '@/lib/supabase';
 import type { Job } from '@/lib/types';
 
@@ -20,7 +20,7 @@ const toOptions = (values: string[]) => values.map(value => ({ value, label: t(v
 export default function EditJob() {
   // id edits a job; customerId and type start a new one for that customer (from a service reminder).
   const { id, customerId, type } = useLocalSearchParams<{ id?: string; customerId?: string; type?: string }>();
-  const { data, profile, setData } = useSession();
+  const { data, profile, setData, organization } = useSession();
   const readOnly = useReadOnlyReason();
   const existing = data.jobs.find(item => item.id === id);
   const technicianMode = profile?.role === 'technician';
@@ -74,7 +74,7 @@ export default function EditJob() {
       {readOnly ? <Notice tone="warning">{readOnly}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Select label={t('Customer *')} value={form.customerId} options={data.customers.map(item => ({ value: item.id, label: `${item.name} · ${item.phone}` }))} onChange={set('customerId')} />
-      <Select label={t('Service type *')} value={form.type} options={toOptions(jobTypes)} onChange={set('type')} />
+      <Select label={t('Service type *')} value={form.type} options={toOptions(jobTypesFor(jobTypes, organization?.business_types))} onChange={set('type')} />
       <DateField label={t('Visit date *')} value={form.date} onChange={set('date')} />
       <Select label={t('Technician')} value={form.technician} options={technicianOptions} onChange={set('technician')} />
       <Select label={t('Status')} value={form.status} options={toOptions(allStatuses)} onChange={set('status')} />

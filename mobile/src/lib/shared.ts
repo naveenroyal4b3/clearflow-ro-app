@@ -3,6 +3,7 @@
 // type-checking the web project's JavaScript under this app's stricter settings. Only functions
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CatalogItem } from './catalog';
 import type { AmcContract, Customer, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
@@ -56,6 +57,14 @@ type PartnersModule = {
   commissionRules: { share: number; months: number };
   partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; paying: number; trials: number }[];
 };
+type TradesModule = {
+  trades: [string, string][];
+  tradeKeys: string[];
+  tradesOf: (item: { name: string; category: string }) => string[];
+  catalogFor: (types: string[]) => CatalogItem[];
+  jobTypesFor: (all: string[], types: string[] | undefined) => string[];
+  sampleTradeFor: (types: string[] | undefined) => string;
+};
 type Gstr1Module = {
   gstr1: (documents: SalesDocument[], month: string, detailsFor: (doc: SalesDocument) => DocumentDetails) => { invoices: number; files: { name: string; text: string; rows: number }[] };
 };
@@ -69,7 +78,10 @@ type DataModule = {
   signedInElsewhere: (client: SupabaseClient) => Promise<boolean>;
   inviteMember: (client: SupabaseClient, invite: { email: string; name: string; phone: string; role: string; linked?: string; address?: string; gstin?: string }) => Promise<Profile>;
   deleteAccount: (client: SupabaseClient) => Promise<unknown>;
-  updateOrganization: (client: SupabaseClient, organizationId: string, details: { name: string; gstin: string; address: string; state: string; phone: string }) => Promise<Organization>;
+  updateOrganization: (client: SupabaseClient, organizationId: string, details: { name: string; gstin: string; address: string; state: string; phone: string; upi?: string; businessTypes?: string[] }) => Promise<Organization>;
+  setBusinessTypes: (client: SupabaseClient, organizationId: string, types: string[]) => Promise<Organization>;
+  walkInCustomerId: string;
+  ensureWalkInCustomer: (client: SupabaseClient, profile: Profile, customers: { id: string }[]) => Promise<string>;
   loadAuditLog: (client: SupabaseClient, organizationId: string, limit?: number) => Promise<{ id: number; table_name: string; record_id: string; action: string; changed_by: string | null; changed_at: string }[]>;
   uploadProductImage: (client: SupabaseClient, organizationId: string, productId: string, file: ArrayBuffer | Blob, contentType?: string) => Promise<string>;
   removeProductImages: (client: SupabaseClient, paths: string[]) => Promise<void>;
@@ -150,12 +162,15 @@ export const { gstr1 } = gstr1Module;
 const partnersModule: PartnersModule = require('../../../src/partners.js');
 export const { commissionRules, partnerSales } = partnersModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const tradesModule: TradesModule = require('../../../src/trades.js');
+export const { trades, tradeKeys, tradesOf, catalogFor, jobTypesFor, sampleTradeFor } = tradesModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
 
 export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords, validPhone, joinPhone, splitPhone, validUpi } = gst;
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
-  signedInElsewhere, inviteMember, deleteAccount, updateOrganization, loadAuditLog,
+  signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, loadAuditLog,
   uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
 } = data;

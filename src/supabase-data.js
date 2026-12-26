@@ -388,8 +388,37 @@ export async function updateOrganization(client, organizationId, details) {
     state_code: details.state || '',
     phone: validPhone(details.phone) || details.phone.trim(),
     // Only the Business details form sends the UPI ID; business setup leaves it as it is.
-    ...(details.upi === undefined ? {} : { upi_id: String(details.upi).trim() })
+    ...(details.upi === undefined ? {} : { upi_id: String(details.upi).trim() }),
+    // Only the Business details form sends the types of business.
+    ...(details.businessTypes === undefined ? {} : { business_types: details.businessTypes })
   }).eq('id', organizationId).select('*').single();
+  if (error) throw error;
+  return data;
+}
+
+// A counter sale without a customer record (general stores, walk-in buyers) goes to one shared
+// "Walk-in customer", made the first time it is used. Its number is zeros, so no reminder is sent.
+export const walkInCustomerId = 'C-WALKIN';
+/**
+ * The walk-in customer's id, saving the record first if this business has none.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ organization_id: string }} profile
+ * @param {{ id: string }[]} customers
+ */
+export async function ensureWalkInCustomer(client, profile, customers) {
+  if (customers.some(item => item.id === walkInCustomerId)) return walkInCustomerId;
+  await saveWorkspaceRecords(client, profile, 'customers', [{ id: walkInCustomerId, name: 'Walk-in customer', phone: '00000 00000', email: '', address: '', type: 'Residential', installed: '', purifier: '', notes: 'Counter sales without a customer record.', gstin: '', state: '' }]);
+  return walkInCustomerId;
+}
+
+/**
+ * Saves the types of business (keys of trades in trades.js) and returns the organisation.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {string} organizationId
+ * @param {string[]} types
+ */
+export async function setBusinessTypes(client, organizationId, types) {
+  const { data, error } = await client.from('organizations').update({ business_types: types }).eq('id', organizationId).select('*').single();
   if (error) throw error;
   return data;
 }
