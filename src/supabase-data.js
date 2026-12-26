@@ -586,6 +586,16 @@ export async function loadBusinesses(client) {
 }
 
 /**
+ * Businesses that signed up with a partner's referral code, with their plan payments (platform admins only).
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ */
+export async function loadPartnerSales(client) {
+  const { data, error } = await client.rpc('platform_partner_sales');
+  if (error) throw error;
+  return data;
+}
+
+/**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  */
 export async function loadAppFeedback(client) {

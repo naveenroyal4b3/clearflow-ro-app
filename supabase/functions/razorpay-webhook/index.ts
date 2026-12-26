@@ -2,7 +2,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 
 // Razorpay calls this after subscription events. Each successful charge extends the business's
 // paid_until to the end of the paid period plus a few days' grace for the next charge to go
-// through. Cancelled or halted subscriptions need no action: the plan simply runs out.
+// through, and is kept in plan_payments (for partner commission). Cancelled or halted
+// subscriptions need no action: the plan simply runs out.
 
 const graceDays = 3;
 const extendingEvents = new Set(['subscription.activated', 'subscription.charged', 'subscription.resumed']);
@@ -25,7 +26,7 @@ Deno.serve(async request => {
   const signature = request.headers.get('X-Razorpay-Signature') || '';
   if (!(await validSignature(body, signature, webhookSecret))) return new Response('Invalid signature', { status: 401 });
 
-  let event: { event?: string; payload?: { subscription?: { entity?: Record<string, unknown> } } };
+  let event: { event?: string; payload?: { subscription?: { entity?: Record<string, unknown> }; payment?: { entity?: Record<string, unknown> } } };
   try {
     event = JSON.parse(body);
   } catch {
@@ -59,6 +60,20 @@ Deno.serve(async request => {
     .update({ paid_until: paidUntil.toISOString(), plan_interval: interval, razorpay_subscription_id: String(subscription.id || '') })
     .eq('id', organizationId);
   if (updateError) return new Response('Update failed', { status: 500 });
+
+  // Keep the payment itself (amount in paise). The plan is already extended, so a failure here is
+  // only logged: it must never make Razorpay retry or hold up the business.
+  const payment = event.payload?.payment?.entity;
+  if (payment && payment.id && payment.status === 'captured') {
+    const { error: paymentError } = await adminClient.from('plan_payments').upsert({
+      id: String(payment.id),
+      organization_id: organizationId,
+      amount: Number(payment.amount || 0) / 100,
+      paid_at: new Date(Number(payment.created_at || Date.now() / 1000) * 1000).toISOString(),
+      plan_interval: interval
+    }, { onConflict: 'id', ignoreDuplicates: true });
+    if (paymentError) console.error('Could not keep the payment', paymentError.message);
+  }
   return new Response('ok', { status: 200 });
 });
 

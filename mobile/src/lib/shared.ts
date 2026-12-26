@@ -44,6 +44,18 @@ type RemindersModule = {
   amountPaid: (doc: SalesDocument) => number;
   amountDue: (doc: SalesDocument) => number;
 };
+export type PartnerSaleRow = {
+  partner_id: string; partner_name: string; partner_code: string; partner_phone: string;
+  business_id: string; business_name: string; business_phone: string; signed_up: string;
+  trial_ends_at: string; paid_until: string | null; plan_interval: string | null;
+  first_paid_at: string | null; payments: { id: string; amount: number; paid_at: string }[];
+};
+type CommissionLine = { kind: 'one-time' | 'share'; amount: number; on: string; note: string };
+type BusinessCommission = { row: PartnerSaleRow; status: string; lines: CommissionLine[]; paidTotal: number; earned: number; due: number };
+type PartnersModule = {
+  commissionRules: { oneTime: number; share: number; months: number; qualifyDays: number };
+  partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; converted: number; trials: number }[];
+};
 type Gstr1Module = {
   gstr1: (documents: SalesDocument[], month: string, detailsFor: (doc: SalesDocument) => DocumentDetails) => { invoices: number; files: { name: string; text: string; rows: number }[] };
 };
@@ -72,6 +84,7 @@ type DataModule = {
   sendAppFeedback: (client: SupabaseClient, entry: { kind: 'Suggestion' | 'Problem'; page: string; message: string; platform: 'web' | 'android' | 'ios'; appVersion: string }) => Promise<void>;
   loadAppFeedback: (client: SupabaseClient) => Promise<AppFeedback[]>;
   loadBusinesses: (client: SupabaseClient) => Promise<Business[]>;
+  loadPartnerSales: (client: SupabaseClient) => Promise<PartnerSaleRow[]>;
   createPurchaseBill: (client: SupabaseClient, bill: PurchaseBill) => Promise<void>;
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
@@ -134,6 +147,9 @@ export const { addMonths, firstServiceDate, serviceDue, unpaidInvoices, whatsapp
 const gstr1Module: Gstr1Module = require('../../../src/gstr1.js');
 export const { gstr1 } = gstr1Module;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const partnersModule: PartnersModule = require('../../../src/partners.js');
+export const { commissionRules, partnerSales } = partnersModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
 
@@ -141,5 +157,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
 } = data;

@@ -23,6 +23,7 @@ export default function MoreLayout() {
       <Stack.Screen name="refer" options={{ title: t('Refer a dealer') }} />
       <Stack.Screen name="catalog-photos" options={{ title: 'Catalogue photos' }} />
       <Stack.Screen name="businesses" options={{ title: 'Businesses' }} />
+      <Stack.Screen name="partners" options={{ title: 'Partners' }} />
       <Stack.Screen name="app-feedback-inbox" options={{ title: 'App feedback' }} />
     </Stack>
   );
