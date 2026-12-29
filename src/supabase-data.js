@@ -729,6 +729,18 @@ export async function applyReferral(client, code) {
   if (error) throw error;
 }
 
+/**
+ * Where the owner's referrals stand: businesses that signed up with their code, how many pay, the
+ * free months given, and whether the business is a commission partner.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @returns {Promise<{ signed_up: number, paying: number, months_given: number, is_partner: boolean } | null>}
+ */
+export async function loadReferrals(client) {
+  const { data, error } = await client.rpc('my_referrals');
+  if (error) throw error;
+  return (Array.isArray(data) ? data[0] : data) || null;
+}
+
 /** Where a referred dealer gets the app: the website with the code, and the Play Store. */
 export const appLinks = {
   website: 'https://clearflowro.in/',

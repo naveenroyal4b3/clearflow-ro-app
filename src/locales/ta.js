@@ -1094,4 +1094,7 @@ export default {
   "Saving…": "சேமிக்கிறது…",
   "{date} · Against invoice {id}": "{date} · இன்வாய்ஸ் {id} க்கு எதிராக",
   "Cancel it only if it was made by mistake.": "தவறுதலாக உருவாக்கப்பட்டால் மட்டும் ரத்து செய்யவும்.",
+  "{count} businesses joined with your code, {paying} paying.": "உங்கள் குறியீட்டுடன் {count} வணிகங்கள் சேர்ந்தன, {paying} பணம் செலுத்துகின்றன.",
+  "For every 10 businesses you refer that pay for a plan, you get 1 month free. 120 paying businesses = 1 year free.": "நீங்கள் பரிந்துரைத்த ஒவ்வொரு 10 வணிகங்களும் திட்டம் வாங்கினால், உங்களுக்கு 1 மாதம் இலவசம். 120 பணம் செலுத்தும் வணிகங்கள் = 1 ஆண்டு இலவசம்.",
+  "{left} more for your next free month. Free months earned: {months}.": "அடுத்த இலவச மாதத்திற்கு இன்னும் {left}. பெற்ற இலவச மாதங்கள்: {months}.",
 };

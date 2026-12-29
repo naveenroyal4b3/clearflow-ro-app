@@ -1094,4 +1094,7 @@ export default {
   "Saving…": "ಉಳಿಸಲಾಗುತ್ತಿದೆ…",
   "{date} · Against invoice {id}": "{date} · ಇನ್‌ವಾಯ್ಸ್ {id} ವಿರುದ್ಧ",
   "Cancel it only if it was made by mistake.": "ತಪ್ಪಾಗಿ ಮಾಡಿದ್ದರೆ ಮಾತ್ರ ರದ್ದು ಮಾಡಿ.",
+  "{count} businesses joined with your code, {paying} paying.": "ನಿಮ್ಮ ಕೋಡ್‌ನಿಂದ {count} ವ್ಯವಹಾರಗಳು ಸೇರಿವೆ, {paying} ಪಾವತಿಸುತ್ತಿವೆ.",
+  "For every 10 businesses you refer that pay for a plan, you get 1 month free. 120 paying businesses = 1 year free.": "ನೀವು ರೆಫರ್ ಮಾಡಿದ ಪ್ರತಿ 10 ವ್ಯವಹಾರಗಳು ಪ್ಲಾನ್ ಖರೀದಿಸಿದರೆ, ನಿಮಗೆ 1 ತಿಂಗಳು ಉಚಿತ. 120 ಪಾವತಿಸುವ ವ್ಯವಹಾರಗಳು = 1 ವರ್ಷ ಉಚಿತ.",
+  "{left} more for your next free month. Free months earned: {months}.": "ಮುಂದಿನ ಉಚಿತ ತಿಂಗಳಿಗೆ ಇನ್ನೂ {left}. ಪಡೆದ ಉಚಿತ ತಿಂಗಳುಗಳು: {months}.",
 };

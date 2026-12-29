@@ -1094,4 +1094,7 @@ export default {
   "Saving…": "सेव हो रहा है…",
   "{date} · Against invoice {id}": "{date} · इनवॉइस {id} के बदले",
   "Cancel it only if it was made by mistake.": "गलती से बना हो तभी रद्द करें।",
+  "{count} businesses joined with your code, {paying} paying.": "आपके कोड से {count} बिज़नेस जुड़े, {paying} भुगतान कर रहे हैं।",
+  "For every 10 businesses you refer that pay for a plan, you get 1 month free. 120 paying businesses = 1 year free.": "आपके रेफ़र किए हर 10 बिज़नेस जो प्लान खरीदें, उन पर आपको 1 महीना मुफ़्त। 120 भुगतान करने वाले बिज़नेस = 1 साल मुफ़्त।",
+  "{left} more for your next free month. Free months earned: {months}.": "अगले मुफ़्त महीने के लिए {left} और। मिले मुफ़्त महीने: {months}।",
 };

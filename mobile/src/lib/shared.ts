@@ -110,6 +110,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
+  loadReferrals: (client: SupabaseClient) => Promise<{ signed_up: number; paying: number; months_given: number; is_partner: boolean } | null>;
   createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
   isSample: (id: string) => boolean;
@@ -185,5 +186,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, deleteDelivery, billDeliveries, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods, createCreditNote
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals
 } = data;
