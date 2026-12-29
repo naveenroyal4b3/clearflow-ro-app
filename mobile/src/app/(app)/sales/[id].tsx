@@ -9,7 +9,7 @@ import { errorMessage, formatDate, rupees } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { printDocument, sharePdf } from '@/lib/pdf';
 import { useSession } from '@/lib/session';
-import { amountInWords, setSalesDocumentStatus, stateLabel } from '@/lib/shared';
+import { amountInWords, returnable, setSalesDocumentStatus, stateLabel } from '@/lib/shared';
 import { supabase } from '@/lib/supabase';
 
 export default function DocumentView() {
@@ -28,15 +28,15 @@ export default function DocumentView() {
     const apply = async () => {
       try {
         await setSalesDocumentStatus(supabase, doc.id, next);
-        // Cancelling an invoice returns its items to stock, so reload the workspace.
-        if (doc.type === 'Invoice' && next === 'Cancelled') await reload();
+        // Cancelling an invoice or credit note moves stock, so reload the workspace.
+        if (doc.type !== 'Quotation' && next === 'Cancelled') await reload();
         else setData(current => ({ ...current, documents: current.documents.map(item => item.id === doc.id ? { ...item, status: next } : item) }));
       } catch (error) {
         Alert.alert(t('Status not changed'), errorMessage(error, t('Try again.')));
       }
     };
     if (next === 'Cancelled') {
-      Alert.alert(t('Cancel {id}?', { id: doc.id }), doc.type === 'Invoice' ? t('Its items go back into stock. This cannot be undone.') : t('This cannot be undone.'), [
+      Alert.alert(t('Cancel {id}?', { id: doc.id }), doc.type === 'Credit note' ? t('The returned items are taken back out of stock and the invoice balance goes back up. This cannot be undone.') : doc.type === 'Invoice' ? t('Its items go back into stock. This cannot be undone.') : t('This cannot be undone.'), [
         { text: t('Keep it'), style: 'cancel' },
         { text: t('Cancel document'), style: 'destructive', onPress: apply }
       ]);
@@ -54,12 +54,14 @@ export default function DocumentView() {
       <Card>
         <View style={local.row}>
           <View style={ui.flex}>
-            <Text style={local.kind}>{doc.type === 'Quotation' ? t('Quotation') : doc.gst && seller.gstin ? t('Tax invoice') : t('Invoice')}</Text>
+            <Text style={local.kind}>{doc.type === 'Quotation' ? t('Quotation') : doc.type === 'Credit note' ? t('Credit note') : doc.gst && seller.gstin ? t('Tax invoice') : t('Invoice')}</Text>
             <Text style={local.total}>{rupees(tax.total)}</Text>
           </View>
           <Badge label={t(doc.status)} tone={statusTone(doc.status)} />
         </View>
-        <Text style={ui.hint}>{doc.type === 'Quotation' ? t('{date} · Valid until {due}', { date: formatDate(doc.date), due: formatDate(doc.due) }) : t('{date} · Due {due}', { date: formatDate(doc.date), due: formatDate(doc.due) })}</Text>
+        {doc.type === 'Credit note' ? <Text style={ui.hint}>{t('{date} · Against invoice {id}', { date: formatDate(doc.date), id: doc.originalId || '' })}</Text> : null}
+        {doc.type === 'Credit note' && doc.reason ? <Text style={ui.hint}>{t('Reason: {reason}', { reason: doc.reason })}</Text> : null}
+        {doc.type !== 'Credit note' ? <Text style={ui.hint}>{doc.type === 'Quotation' ? t('{date} · Valid until {due}', { date: formatDate(doc.date), due: formatDate(doc.due) }) : t('{date} · Due {due}', { date: formatDate(doc.date), due: formatDate(doc.due) })}</Text> : null}
         <Text style={ui.hint}>{`${t('For {name}', { name: buyer.name })}${buyer.gstin ? ` · GSTIN ${buyer.gstin}` : ''}`}</Text>
         {doc.gst ? <Text style={ui.hint}>{t('Place of supply: {state}', { state: stateLabel(tax.placeOfSupply) || t('Not specified') })}</Text> : <Text style={ui.hint}>{t('GST not applied.')}</Text>}
       </Card>
@@ -71,7 +73,7 @@ export default function DocumentView() {
 
       {owner && doc.status !== 'Cancelled' ? (
         <Card>
-          <CardTitle title={t('Status')} note={doc.type === 'Invoice' ? t('Mark paid when the customer pays.') : t('Mark sent once you share it.')} />
+          <CardTitle title={t('Status')} note={doc.type === 'Invoice' ? t('Mark paid when the customer pays.') : doc.type === 'Credit note' ? t('Cancel it only if it was made by mistake.') : t('Mark sent once you share it.')} />
           <Chips label={t('Status')} options={documentStatuses[doc.type]} value={doc.status} onChange={setStatus} />
         </Card>
       ) : null}
@@ -80,6 +82,10 @@ export default function DocumentView() {
         <Button label={t('Make invoice')} variant="secondary" onPress={() => router.push({ pathname: '/sales/new', params: { from: doc.id } })} disabled={Boolean(readOnly)} />
       ) : null}
       {owner && doc.type === 'Invoice' && doc.status !== 'Cancelled' ? <PaymentsCard doc={doc} readOnly={readOnly || ''} /> : null}
+      {owner && doc.type === 'Invoice' && doc.status !== 'Cancelled' && returnable(doc, data.documents).length ? (
+        <Button label={t('Return items (credit note)')} variant="secondary" onPress={() => router.push({ pathname: '/sales/return', params: { id: doc.id } })} disabled={Boolean(readOnly)} />
+      ) : null}
+      {doc.type === 'Invoice' && doc.credited ? <Notice>{t('{amount} returned through credit notes.', { amount: rupees(doc.credited) })}</Notice> : null}
 
       <Card>
         <CardTitle title={t('Items')} />

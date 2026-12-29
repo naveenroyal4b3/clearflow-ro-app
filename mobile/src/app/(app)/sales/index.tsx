@@ -13,7 +13,7 @@ import { useSession } from '@/lib/session';
 import { invoiceRegisterHtml, invoiceRegisterRows } from '@/lib/shared';
 import { headerWithFeedback } from '@/components/FeedbackButton';
 
-const tabs = [msg('All'), msg('Quotations'), msg('Invoices')] as const;
+const tabs = [msg('All'), msg('Quotations'), msg('Invoices'), msg('Credit notes')] as const;
 
 export default function Sales() {
   const { data, profile, organization, reload } = useSession();
@@ -22,7 +22,7 @@ export default function Sales() {
   const [tab, setTab] = useState<(typeof tabs)[number]>('All');
   const [refreshing, setRefreshing] = useState(false);
   const docs = [...data.documents]
-    .filter(doc => tab === 'All' || (tab === 'Quotations' ? doc.type === 'Quotation' : doc.type === 'Invoice'))
+    .filter(doc => tab === 'All' || doc.type === ({ Quotations: 'Quotation', Invoices: 'Invoice', 'Credit notes': 'Credit note' } as const)[tab])
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
   const customerName = (id: string) => data.customers.find(item => item.id === id)?.name || t('Customer');
 
@@ -67,7 +67,7 @@ export default function Sales() {
           <Pressable style={local.card} onPress={() => router.push({ pathname: '/sales/[id]', params: { id: item.id } })} accessibilityHint={t('Opens the document')}>
             <View style={ui.flex}>
               <Text style={local.title}>{customerName(item.customerId)}</Text>
-              <Text style={local.note}>{`${t(item.type)} · ${item.id}`}</Text>
+              <Text style={local.note}>{`${t(item.type)} · ${item.id}${item.originalId ? ` · ${t('against {id}', { id: item.originalId })}` : ''}`}</Text>
               <Text style={local.note}>{`${formatDate(item.date)} · ${item.gst ? 'GST' : t('No GST')}`}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>

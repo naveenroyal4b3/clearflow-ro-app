@@ -1,5 +1,5 @@
 // @ts-check
-import { validPhone } from './gst.js';
+import { taxBreakup, validPhone } from './gst.js';
 const roleLabels = {
   owner: 'Owner',
   technician: 'Technician',
@@ -145,7 +145,15 @@ export async function loadWorkspace(client, profile) {
       seller: { name: item.seller_name, gstin: item.seller_gstin, address: item.seller_address, state: item.seller_state_code, phone: item.seller_phone },
       buyer: { name: item.buyer_name, gstin: item.buyer_gstin, address: item.buyer_address, state: item.buyer_state_code },
       items: itemsByDocument.get(item.id) || [],
-      payments: paymentsByDocument.get(item.id) || []
+      payments: paymentsByDocument.get(item.id) || [],
+      // A credit note's invoice, and why the goods came back.
+      originalId: item.original_document_id || '',
+      reason: item.reason || ''
+    })).map((doc, index, all) => doc.type !== 'Invoice' ? doc : ({
+      ...doc,
+      // What credit notes against this invoice have taken off it.
+      credited: Math.round(all.filter(note => note.type === 'Credit note' && note.status !== 'Cancelled' && note.originalId === doc.id)
+        .reduce((sum, note) => sum + taxBreakup(note.items, { gstEnabled: note.gst }).total, 0) * 100) / 100
     })),
     feedback: feedback.map(item => ({
       id: item.id,
@@ -336,6 +344,20 @@ export async function signedInElsewhere(client) {
 export async function setSalesDocumentStatus(client, documentId, status) {
   const { error } = await client.rpc('set_sales_document_status', { p_document_id: documentId, p_status: status });
   if (error) throw error;
+}
+
+/**
+ * Issues a credit note for goods returned against an invoice, at the invoice's prices; the goods go
+ * back in stock. Returns the credit note's number.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ invoiceId: string, date: string, reason: string, items: { productId: string, qty: number }[] }} note
+ */
+export async function createCreditNote(client, note) {
+  const { data, error } = await client.rpc('create_credit_note', {
+    p_invoice_id: note.invoiceId, p_date: note.date, p_reason: note.reason || '', p_items: note.items.map(item => ({ product_id: item.productId, quantity: item.qty }))
+  });
+  if (error) throw error;
+  return data;
 }
 
 /**

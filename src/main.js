@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods, createCreditNote } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
@@ -7,7 +7,7 @@ import { catalog, catalogItem, isService, productCategories, productUnits } from
 import { parsePriceList, priceListTemplate } from './price-import.js';
 import { catalogFor, jobTypesFor, sampleTradeFor, trades } from './trades.js';
 import { depositHeld, jarsHeld, monthlyBills, regularCustomers } from './deliveries.js';
-import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
+import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, returnable, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
@@ -30,6 +30,7 @@ const icons = {
   calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg>',
   google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></svg>'
 };
 const roleLabels = { owner: msg('Owner'), technician: msg('Technician'), shop: msg('Shop'), customer: msg('Customer') };
@@ -681,7 +682,7 @@ function totals(doc) {
   const bill = taxBreakup(doc.items, { gstEnabled: doc.gst });
   return { subtotal: bill.taxable, gst: Math.round((bill.total - bill.taxable) * 100) / 100, grand: bill.total };
 }
-const documentStatuses = { Invoice: ['Pending', 'Paid', 'Cancelled'], Quotation: ['Draft', 'Sent', 'Cancelled'] };
+const documentStatuses = { Invoice: ['Pending', 'Paid', 'Cancelled'], Quotation: ['Draft', 'Sent', 'Cancelled'], 'Credit note': ['Issued', 'Cancelled'] };
 function documentStatus(doc, owner) {
   if (!owner || doc.status === 'Cancelled') return `<span class="status ${doc.status.toLowerCase()}">${esc(t(doc.status))}</span>`;
   return `<select class="filter-select" data-doc-status="${esc(doc.id)}" aria-label="${esc(t('Update status for {id}', { id: doc.id }))}">${documentStatuses[doc.type].map(status => `<option value="${status}" ${doc.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select>`;
@@ -689,21 +690,23 @@ function documentStatus(doc, owner) {
 function renderSales() {
   const owner = profile.role === 'owner';
   // Tab values are kept in English (salesTab); only their labels are translated.
-  const tabs = [msg('All documents'), msg('Quotations'), msg('Invoices')];
+  const tabs = [msg('All documents'), msg('Quotations'), msg('Invoices'), msg('Credit notes')];
   let docs = [...data.documents].sort((a, b) => b.date.localeCompare(a.date));
   if (salesTab === 'Quotations') docs = docs.filter(doc => doc.type === 'Quotation');
   if (salesTab === 'Invoices') docs = docs.filter(doc => doc.type === 'Invoice');
+  if (salesTab === 'Credit notes') docs = docs.filter(doc => doc.type === 'Credit note');
   page.innerHTML = `${pageHead(t('Quotes, billing & tax'), t('Sales & invoices'), t('Prepare quotations and invoices with GST or as non-GST documents.'), owner ? `<div class="head-actions"><button class="button secondary" data-action="export-invoices">${t('Export invoices')}</button><button class="button" data-action="new-sale">${icons.plus} ${t('New document')}</button></div>` : '')}
     <div class="notice"><strong>${t('Tax options:')}</strong> ${t('choose GST-inclusive billing (product tax rates apply) or a non-GST document when creating a quotation or invoice.')}</div>
-    <section class="panel table-panel"><div class="tabs">${tabs.map(tab => `<button class="tab ${salesTab === tab ? 'active' : ''}" data-sales-tab="${tab}">${t(tab)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Document')}</th><th>${t('Customer')}</th><th>${t('Date')}</th><th>${t('Due date')}</th><th>${t('Tax')}</th><th>${t('Amount')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${docs.length ? docs.map(doc => `<tr><td><strong>${esc(doc.id)}</strong><div class="muted-cell">${esc(t(doc.type))}</div></td><td>${esc(customer(doc.customerId).name)}</td><td>${date(doc.date)}</td><td>${date(doc.due)}</td><td>${doc.gst ? t('GST') : t('No GST')}</td><td><strong>${money(totals(doc).grand)}</strong>${paymentNote(doc)}</td><td>${documentStatus(doc, owner)}</td><td><div class="reminder-actions">${owner && doc.type === 'Quotation' && doc.status !== 'Cancelled' ? `<button class="button secondary small-button" data-make-invoice="${esc(doc.id)}">${t('Make invoice')}</button>` : ''}${owner && doc.type === 'Invoice' && (doc.status === 'Pending' || doc.payments?.length) ? `<button class="button secondary small-button" data-payments="${esc(doc.id)}">${t('Payments')}</button>` : ''}<button class="row-action" data-print-doc="${esc(doc.id)}" aria-label="${esc(t('Print {id}', { id: doc.id }))}" title="${esc(t('Print document'))}">${icons.download}</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="empty">${t('No documents in this view yet.')}</td></tr>`}</tbody></table></div></section>`;
+    <section class="panel table-panel"><div class="tabs">${tabs.map(tab => `<button class="tab ${salesTab === tab ? 'active' : ''}" data-sales-tab="${tab}">${t(tab)}</button>`).join('')}</div><div class="table-scroll"><table><thead><tr><th>${t('Document')}</th><th>${t('Customer')}</th><th>${t('Date')}</th><th>${t('Due date')}</th><th>${t('Tax')}</th><th>${t('Amount')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${docs.length ? docs.map(doc => `<tr><td><strong>${esc(doc.id)}</strong><div class="muted-cell">${esc(t(doc.type))}${doc.originalId ? ` · ${esc(t('against {id}', { id: doc.originalId }))}` : ''}</div></td><td>${esc(customer(doc.customerId).name)}</td><td>${date(doc.date)}</td><td>${date(doc.due)}</td><td>${doc.gst ? t('GST') : t('No GST')}</td><td><strong>${money(totals(doc).grand)}</strong>${paymentNote(doc)}</td><td>${documentStatus(doc, owner)}</td><td><div class="reminder-actions">${owner && doc.type === 'Quotation' && doc.status !== 'Cancelled' ? `<button class="button secondary small-button" data-make-invoice="${esc(doc.id)}">${t('Make invoice')}</button>` : ''}${owner && doc.type === 'Invoice' && (doc.status === 'Pending' || doc.payments?.length) ? `<button class="button secondary small-button" data-payments="${esc(doc.id)}">${t('Payments')}</button>` : ''}${owner && doc.type === 'Invoice' && doc.status !== 'Cancelled' && returnable(doc, data.documents).length ? `<button class="row-action" data-return-items="${esc(doc.id)}" aria-label="${esc(t('Return items on {id}', { id: doc.id }))}" title="${esc(t('Return items'))}">${icons.undo}</button>` : ''}<button class="row-action" data-print-doc="${esc(doc.id)}" aria-label="${esc(t('Print {id}', { id: doc.id }))}" title="${esc(t('Print document'))}">${icons.download}</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="empty">${t('No documents in this view yet.')}</td></tr>`}</tbody></table></div></section>`;
 }
 // Under an invoice's amount: what has been paid so far and what is still due.
 function paymentNote(doc) {
   if (doc.type !== 'Invoice' || doc.status === 'Cancelled') return '';
   const paid = amountPaid(doc);
   const due = amountDue(doc);
-  if (!paid || !due) return '';
-  return `<div class="muted-cell">${esc(t('{paid} paid · {due} due', { paid: money(paid), due: money(due) }))}</div>`;
+  const returned = doc.credited ? `<div class="muted-cell">${esc(t('{amount} returned', { amount: money(doc.credited) }))}</div>` : '';
+  if (!paid || !due) return returned;
+  return `${returned}<div class="muted-cell">${esc(t('{paid} paid · {due} due', { paid: money(paid), due: money(due) }))}</div>`;
 }
 // An invoice's payments: an advance, part payments or the rest, each with how it was paid. Saving a
 // payment that covers what is due marks the invoice Paid.
@@ -713,7 +716,7 @@ function openPaymentsForm(doc) {
   const due = amountDue(doc);
   const total = totals(doc).grand;
   const rows = (doc.payments || []).map(payment => `<li><span>${date(payment.date)} · ${esc(t(payment.method))}${payment.note ? ` · ${esc(payment.note)}` : ''}</span><strong>${money(payment.amount)}</strong><button type="button" class="row-action" data-delete-payment="${esc(payment.id)}" aria-label="${esc(t('Delete payment'))}" title="${esc(t('Delete payment'))}">${icons.close}</button></li>`).join('');
-  const summary = `<div class="invoice-total"><div><span>${t('Invoice total')}</span><strong>${money(total)}</strong></div><div><span>${t('Paid so far')}</span><strong>${money(amountPaid(doc))}</strong></div><div class="grand"><span>${t('Still due')}</span><strong>${money(due)}</strong></div></div>`;
+  const summary = `<div class="invoice-total"><div><span>${t('Invoice total')}</span><strong>${money(total)}</strong></div>${doc.credited ? `<div><span>${t('Returns (credit notes)')}</span><strong>−${money(doc.credited)}</strong></div>` : ''}<div><span>${t('Paid so far')}</span><strong>${money(amountPaid(doc))}</strong></div><div class="grand"><span>${t('Still due')}</span><strong>${money(due)}</strong></div></div>`;
   const history = rows ? `<ol class="report-list payment-list">${rows}</ol>` : `<p class="panel-note">${esc(t('No payments recorded yet.'))}</p>`;
   const form = due > 0
     ? `<div class="form-grid"><div class="field"><label for="pay-amount">${t('Amount received (₹) *')}</label><input id="pay-amount" name="amount" type="number" min="0.01" step="any" required value="${due}"></div><div class="field"><label for="pay-date">${t('Date')}</label><input id="pay-date" name="date" type="date" required value="${isoToday()}" max="${isoToday()}"></div><div class="field"><label for="pay-method">${t('Paid by')}</label><select id="pay-method" name="method">${paymentMethods.map(method => `<option value="${method}">${t(method)}</option>`).join('')}</select></div><div class="field"><label for="pay-note">${t('Note')}</label><input id="pay-note" name="note" maxlength="200" placeholder="${esc(t('e.g. advance, UPI ref'))}"></div></div>`
@@ -727,6 +730,29 @@ function openPaymentsForm(doc) {
     closeModal(); render();
     toast(amount >= due - 0.5 ? t('{id} is fully paid', { id: doc.id }) : t('Payment saved. {due} still due.', { due: money(Math.round((due - amount) * 100) / 100) }));
   } : closeModal);
+}
+// Goods a customer sends back against an invoice: choose how many of each item, and a credit note is
+// issued at the invoice's prices. The goods go back into stock and the invoice's balance comes down.
+function openReturnForm(doc) {
+  if (profile.role !== 'owner' || !doc) return;
+  if (planBlocked()) return;
+  const items = returnable(doc, data.documents);
+  if (!items.length) { toast(t('Everything on {id} has already been returned.', { id: doc.id })); return; }
+  const rows = items.map((item, index) => `<div class="field"><label for="return-${index}">${esc(item.name)} <small>${esc(t('up to {qty} {unit} · {price} each', { qty: item.qty, unit: t(item.unit), price: money(item.price) }))}</small></label><input id="return-${index}" name="qty-${index}" type="number" min="0" max="${item.qty}" step="any" value="0"></div>`).join('');
+  const body = `<p class="panel-note">${esc(t('Enter how many of each item came back. A credit note is made at the invoice’s prices, the items go back into stock and the invoice balance comes down.'))}</p><div class="form-grid">${rows}<div class="field"><label for="return-date">${t('Date')}</label><input id="return-date" name="date" type="date" required value="${isoToday()}" min="${doc.date}" max="${isoToday()}"></div><div class="field"><label for="return-reason">${t('Reason')}</label><input id="return-reason" name="reason" maxlength="200" placeholder="${esc(t('e.g. unsold cases, damaged, wrong item'))}"></div></div>`;
+  showModal(t('Return items on {id}', { id: doc.id }), customer(doc.customerId).name, body, t('Make credit note'), async values => {
+    const chosen = items.map((item, index) => ({ productId: item.productId, qty: Math.round(Number(values.get(`qty-${index}`) || 0) * 1000) / 1000, left: item.qty, name: item.name })).filter(item => item.qty > 0);
+    if (!chosen.length) throw new Error(t('Enter how many came back for at least one item.'));
+    const over = chosen.find(item => item.qty > item.left);
+    if (over) throw new Error(t('Only {qty} of {name} can still be returned.', { qty: over.left, name: over.name }));
+    const id = await createCreditNote(supabaseClient, { invoiceId: doc.id, date: String(values.get('date')), reason: String(values.get('reason') || '').trim(), items: chosen.map(({ productId, qty }) => ({ productId, qty })) });
+    data = await loadWorkspace(supabaseClient, profile);
+    // Returns that clear what was left to pay settle the invoice.
+    const invoice = data.documents.find(item => item.id === doc.id);
+    if (invoice?.status === 'Pending' && amountDue(invoice) <= 0.5) { await setSalesDocumentStatus(supabaseClient, invoice.id, 'Paid'); invoice.status = 'Paid'; }
+    closeModal(); render();
+    toast(t('Credit note {id} made. Items are back in stock.', { id }));
+  });
 }
 async function removePayment(id) {
   if (planBlocked()) return;
@@ -1173,10 +1199,10 @@ function openBusinessReport(month) {
   const tile = (title, value, note) => `<div class="report-tile"><span>${esc(title)}</span><strong>${value}</strong><small>${esc(note)}</small></div>`;
   const list = (rows, empty) => rows.length ? `<ol class="report-list">${rows.join('')}</ol>` : `<p class="panel-note">${esc(empty)}</p>`;
   const body = `<div class="field"><label for="report-month">${t('Month')}</label><select id="report-month">${months.map(value => `<option value="${value}" ${value === chosen ? 'selected' : ''}>${esc(label(value))}</option>`).join('')}</select></div>
-    <div class="report-tiles">${tile(t('Sales'), money(report.sales), change === null ? t('{count} invoices', { count: report.invoices }) : t('{change}% vs last month · {count} invoices', { change: change > 0 ? `+${change}` : String(change), count: report.invoices }))}${tile(t('Collected'), money(report.collected), t('{amount} still pending', { amount: money(report.pending) }))}${tile(t('GST collected'), money(report.tax), t('On this month’s invoices'))}${tile(t('Service jobs done'), report.jobsDone, t('{count} still open', { count: report.jobsOpen }))}</div>
+    <div class="report-tiles">${tile(t('Sales'), money(report.sales), change === null ? t('{count} invoices', { count: report.invoices }) : t('{change}% vs last month · {count} invoices', { change: change > 0 ? `+${change}` : String(change), count: report.invoices }))}${tile(t('Collected'), money(report.collected), t('{amount} still pending', { amount: money(report.pending) }))}${tile(t('GST collected'), money(report.tax), report.returns ? t('After {amount} of returns ({count} credit notes)', { amount: money(report.returns), count: report.creditNotes }) : t('On this month’s invoices'))}${tile(t('Service jobs done'), report.jobsDone, t('{count} still open', { count: report.jobsOpen }))}</div>
     <div class="report-columns"><section><h3>${t('Top products')}</h3>${list(report.topProducts.map(item => `<li><span>${esc(item.name)}<small>${esc(t('{count} sold', { count: item.qty }))}</small></span><strong>${money(item.amount)}</strong></li>`), t('No invoices this month.'))}</section><section><h3>${t('Top customers')}</h3>${list(report.topCustomers.map(item => `<li><span>${esc(item.name || t('Customer'))}</span><strong>${money(item.amount)}</strong></li>`), t('No invoices this month.'))}</section></div>
     <div class="report-columns"><section><h3>${t('Purchases')}</h3><ol class="report-list plain"><li><span>${t('Bought (with GST)')}</span><strong>${money(report.purchased)}</strong></li><li><span>${t('GST paid on purchases')}</span><strong>${money(report.inputTax)}</strong></li><li><span>${t('GST to pay (collected − paid)')}</span><strong>${money(Math.max(0, report.tax - report.inputTax))}</strong></li></ol><p class="panel-note">${esc(t('{count} bills from suppliers', { count: report.purchases }))}</p></section>
-    <section><h3>${t('GSTR-1 for your accountant')}</h3><p class="panel-note">${esc(t('Three CSV files in the GST offline tool format: B2B, B2C small and HSN summary.'))}</p><div class="gstr1-buttons">${gstFiles.files.map((file, index) => `<button class="button secondary small-button" type="button" data-gstr1="${index}">${esc(t('Download {file} ({count} rows)', { file: file.name, count: file.rows }))}</button>`).join('')}</div></section></div>
+    <section><h3>${t('GSTR-1 for your accountant')}</h3><p class="panel-note">${esc(t('CSV files in the GST offline tool format: B2B, B2C small, HSN summary and credit notes to businesses (CDNR).'))}</p><div class="gstr1-buttons">${gstFiles.files.map((file, index) => `<button class="button secondary small-button" type="button" data-gstr1="${index}">${esc(t('Download {file} ({count} rows)', { file: file.name, count: file.rows }))}</button>`).join('')}</div></section></div>
     <p class="panel-note">${esc(t('{count} quotations made this month. Cancelled invoices are not counted.', { count: report.quotations }))}</p>`;
   showModal(t('Business report'), t('Sales, collections and best sellers by month'), body, t('Done'), closeModal, true);
   document.getElementById('report-month').addEventListener('change', event => openBusinessReport(event.target.value));
@@ -1634,6 +1660,8 @@ document.addEventListener('click', event => {
   if (invoiceFrom) openSaleForm('Invoice', data.documents.find(item => item.id === invoiceFrom));
   const paymentsFor = event.target.closest('[data-payments]')?.dataset.payments;
   if (paymentsFor) openPaymentsForm(data.documents.find(item => item.id === paymentsFor));
+  const returnFor = event.target.closest('[data-return-items]')?.dataset.returnItems;
+  if (returnFor) openReturnForm(data.documents.find(item => item.id === returnFor));
   const paymentDelete = event.target.closest('[data-delete-payment]')?.dataset.deletePayment;
   if (paymentDelete) removePayment(paymentDelete);
   if (action === 'new-purchase') openPurchaseForm();
@@ -1688,9 +1716,9 @@ document.addEventListener('change', async event => {
   const doc = data.documents.find(item => item.id === select.dataset.docStatus);
   if (!doc) return;
   const next = select.value;
-  const restocks = doc.type === 'Invoice' && next === 'Cancelled';
+  const restocks = (doc.type === 'Invoice' || doc.type === 'Credit note') && next === 'Cancelled';
   if (planBlocked()) { select.value = doc.status; return; }
-  if (next === 'Cancelled' && !confirm(restocks ? t('Cancel {id}? Its items go back into stock. This cannot be undone.', { id: doc.id }) : t('Cancel {id}? This cannot be undone.', { id: doc.id }))) { select.value = doc.status; return; }
+  if (next === 'Cancelled' && !confirm(doc.type === 'Credit note' ? t('Cancel {id}? The returned items are taken back out of stock and the invoice balance goes back up. This cannot be undone.', { id: doc.id }) : restocks ? t('Cancel {id}? Its items go back into stock. This cannot be undone.', { id: doc.id }) : t('Cancel {id}? This cannot be undone.', { id: doc.id }))) { select.value = doc.status; return; }
   try {
     await setSalesDocumentStatus(supabaseClient, doc.id, next);
     doc.status = next;

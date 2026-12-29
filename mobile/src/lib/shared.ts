@@ -27,7 +27,7 @@ type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
   sales: number; tax: number; collected: number; pending: number; invoices: number; quotations: number; jobsDone: number; jobsOpen: number;
-  purchases: number; purchased: number; inputTax: number;
+  purchases: number; purchased: number; inputTax: number; returns: number; creditNotes: number;
   topProducts: { name: string; qty: number; amount: number }[]; topCustomers: { name: string; amount: number }[];
 };
 type RemindersModule = {
@@ -44,6 +44,7 @@ type RemindersModule = {
   documentTotal: (doc: SalesDocument) => number;
   amountPaid: (doc: SalesDocument) => number;
   amountDue: (doc: SalesDocument) => number;
+  returnable: (invoice: SalesDocument, documents: SalesDocument[]) => { productId: string; name: string; unit: string; qty: number; price: number }[];
 };
 export type PartnerSaleRow = {
   partner_id: string; partner_name: string; partner_code: string; partner_phone: string;
@@ -109,6 +110,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
+  createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
   isSample: (id: string) => boolean;
   addSampleData: (client: SupabaseClient, profile: Profile, trade?: string) => Promise<unknown>;
@@ -162,7 +164,7 @@ export const { documentDetails, documentHtml, invoiceRegisterRows, invoiceRegist
 const data: DataModule = require('../../../src/supabase-data.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const reminders: RemindersModule = require('../../../src/reminders.js');
-export const { addMonths, firstServiceDate, serviceDue, unpaidInvoices, whatsappLink, monthReport, amcRenewals, amcActive, amcRenewal, purchaseTotals, documentTotal, amountPaid, amountDue } = reminders;
+export const { addMonths, firstServiceDate, serviceDue, unpaidInvoices, whatsappLink, monthReport, amcRenewals, amcActive, amcRenewal, purchaseTotals, documentTotal, amountPaid, amountDue, returnable } = reminders;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const gstr1Module: Gstr1Module = require('../../../src/gstr1.js');
 export const { gstr1 } = gstr1Module;
@@ -183,5 +185,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, deleteDelivery, billDeliveries, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods, createCreditNote
 } = data;
