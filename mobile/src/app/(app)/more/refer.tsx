@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, colors, Field, Notice, Screen } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { appLinks, applyReferral } from '@/lib/shared';
+import { appLinks, applyReferral, loadReferrals } from '@/lib/shared';
 import { supabase } from '@/lib/supabase';
 
 // The owner shares the business's referral code with other dealers, or enters the code of the
@@ -15,6 +15,8 @@ export default function Refer() {
   const [entered, setEntered] = useState('');
   const [message, setMessage] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [now] = useState(() => Date.now());
+  const [counts, setCounts] = useState<{ signed_up: number; paying: number } | null>(null);
+  useEffect(() => { loadReferrals(supabase).then(setCounts).catch(() => setCounts(null)); }, []);
   const code = organization?.referral_code || '';
   const canEnter = Boolean(organization && !organization.referred_by && !organization.paid_until && organization.created_at && now - new Date(organization.created_at).getTime() < 14 * 86400000);
 
@@ -38,6 +40,7 @@ export default function Refer() {
         <Text style={local.label}>{t('Your referral code')}</Text>
         <Text style={local.code} selectable>{code || '—'}</Text>
         <Button label={t('Share code')} onPress={share} disabled={!code} />
+        {counts ? <Text style={local.note}>{t('{count} businesses joined with your code, {paying} paying.', { count: counts.signed_up, paying: counts.paying })}</Text> : null}
       </Card>
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       {canEnter ? (

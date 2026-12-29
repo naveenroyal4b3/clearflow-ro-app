@@ -1094,4 +1094,7 @@ export default {
   "Saving…": "సేవ్ అవుతోంది…",
   "{date} · Against invoice {id}": "{date} · ఇన్వాయిస్ {id} పై",
   "Cancel it only if it was made by mistake.": "పొరపాటున చేసినప్పుడు మాత్రమే రద్దు చేయండి.",
+  "{count} businesses joined with your code, {paying} paying.": "మీ కోడ్‌తో {count} వ్యాపారాలు చేరాయి, {paying} చెల్లిస్తున్నాయి.",
+  "For every 10 businesses you refer that pay for a plan, you get 1 month free. 120 paying businesses = 1 year free.": "మీరు రెఫర్ చేసిన ప్రతి 10 వ్యాపారాలు ప్లాన్ కొంటే, మీకు 1 నెల ఉచితం. 120 చెల్లించే వ్యాపారాలు = 1 సంవత్సరం ఉచితం.",
+  "{left} more for your next free month. Free months earned: {months}.": "తదుపరి ఉచిత నెలకు ఇంకా {left}. పొందిన ఉచిత నెలలు: {months}.",
 };

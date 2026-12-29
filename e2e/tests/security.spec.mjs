@@ -164,7 +164,7 @@ test('app feedback reaches only platform admins and its sender cannot be faked',
   await admin.from('app_feedback').delete().eq('message', message);
 });
 
-test('a referral gives both businesses 30 days on the first payment, once, and cannot be faked', async () => {
+test('every 10 paying referrals give the referrer 1 free month, the referral cannot be faked, and partners get none', async () => {
   const { data: referrer } = await admin.from('organizations').select('referral_code, paid_until, trial_ends_at').eq('id', business.organizationId).single();
   expect(referrer.referral_code).toMatch(/^[A-Z0-9]{6}$/);
   const email = uniqueEmail('referred-owner');
@@ -174,6 +174,7 @@ test('a referral gives both businesses 30 days on the first payment, once, and c
   const { data: organizationId } = await owner.rpc('create_organization', { organization_name: 'Referred RO', organization_gstin: null });
   // Owners cannot set the referral columns themselves, or use their own code or a wrong one.
   expect((await owner.from('organizations').update({ referred_by: business.organizationId }).eq('id', organizationId)).error).not.toBeNull();
+  expect((await owner.from('organizations').update({ is_partner: true }).eq('id', organizationId)).error).not.toBeNull();
   const { data: own } = await owner.from('organizations').select('referral_code').eq('id', organizationId).single();
   expect((await owner.rpc('apply_referral', { code: own.referral_code })).error).not.toBeNull();
   expect((await owner.rpc('apply_referral', { code: 'ZZZZZZ' })).error).not.toBeNull();
@@ -182,17 +183,56 @@ test('a referral gives both businesses 30 days on the first payment, once, and c
   expect((await owner.rpc('apply_referral', { code: referrer.referral_code.toLowerCase() })).error).toBeNull();
   expect((await owner.rpc('apply_referral', { code: referrer.referral_code })).error).not.toBeNull();
 
+  // The first payment counts the referral; the new business gets no extra days.
+  const before = await admin.from('organizations').select('paid_until, referral_months_given').eq('id', business.organizationId).single();
   const paidUntil = new Date(Date.now() + 30 * 86400000);
   expect((await admin.from('organizations').update({ paid_until: paidUntil.toISOString() }).eq('id', organizationId)).error).toBeNull();
   const { data: referred } = await admin.from('organizations').select('paid_until, referral_rewarded_at').eq('id', organizationId).single();
-  expect(new Date(referred.paid_until).getTime() - paidUntil.getTime()).toBe(30 * 86400000);
+  expect(Date.parse(referred.paid_until)).toBe(paidUntil.getTime());
   expect(referred.referral_rewarded_at).not.toBeNull();
-  const { data: after } = await admin.from('organizations').select('paid_until').eq('id', business.organizationId).single();
-  const base = Math.max(Date.parse(referrer.trial_ends_at), referrer.paid_until ? Date.parse(referrer.paid_until) : 0, Date.now() - 60000);
-  expect(Date.parse(after.paid_until)).toBeGreaterThanOrEqual(base + 30 * 86400000 - 120000);
-  // A later renewal gives no second reward.
+  const { data: stats } = await business.owner.rpc('my_referrals');
+  const progress = Array.isArray(stats) ? stats[0] : stats;
+  expect(progress.paying).toBeGreaterThanOrEqual(1);
+  expect(progress.is_partner).toBe(false);
+
+  // More paying referrals up to the next multiple of 10: then exactly 1 month is added for the referrer.
+  const others = [];
+  for (let index = progress.paying; index % 10 !== 0; index++) {
+    const { data: extra, error } = await admin.from('organizations').insert({ name: `Referred RO ${index + 1}`, created_by: created.data.user.id, referred_by: business.organizationId }).select('id').single();
+    if (error) throw error;
+    others.push(extra.id);
+  }
+  const last = others.pop();
+  for (const id of others) await admin.from('organizations').update({ paid_until: paidUntil.toISOString() }).eq('id', id);
+  const { data: almost } = await admin.from('organizations').select('paid_until, referral_months_given').eq('id', business.organizationId).single();
+  expect(almost.referral_months_given).toBe(before.data.referral_months_given);
+  expect(almost.paid_until).toBe(before.data.paid_until);
+  if (last) {
+    await admin.from('organizations').update({ paid_until: paidUntil.toISOString() }).eq('id', last);
+    const { data: after } = await admin.from('organizations').select('paid_until, referral_months_given').eq('id', business.organizationId).single();
+    expect(after.referral_months_given).toBe(before.data.referral_months_given + 1);
+    const base = Math.max(Date.parse(referrer.trial_ends_at), referrer.paid_until ? Date.parse(referrer.paid_until) : 0, Date.now() - 60000);
+    expect(Date.parse(after.paid_until)).toBeGreaterThanOrEqual(base + 28 * 86400000 - 120000);
+    expect(Date.parse(after.paid_until)).toBeLessThanOrEqual(Date.now() + 400 * 86400000);
+  }
+  // A later renewal of a referred business gives no second count.
   const renewed = new Date(Date.now() + 400 * 86400000).toISOString();
   await admin.from('organizations').update({ paid_until: renewed }).eq('id', organizationId);
   const { data: again } = await admin.from('organizations').select('paid_until').eq('id', organizationId).single();
   expect(Date.parse(again.paid_until)).toBe(Date.parse(renewed));
+
+  // A partner's referrals earn commission, never free months.
+  const partnerOwner = uniqueEmail('partner-owner');
+  const partnerUser = await admin.auth.admin.createUser({ email: partnerOwner, password, email_confirm: true });
+  if (partnerUser.error) throw partnerUser.error;
+  const { data: partner } = await admin.from('organizations').insert({ name: 'Partner Sales', created_by: partnerUser.data.user.id, is_partner: true }).select('id, paid_until').single();
+  const referredByPartner = [];
+  for (let index = 0; index < 10; index++) {
+    const { data: extra } = await admin.from('organizations').insert({ name: `Partner lead ${index + 1}`, created_by: partnerUser.data.user.id, referred_by: partner.id }).select('id').single();
+    referredByPartner.push(extra.id);
+    await admin.from('organizations').update({ paid_until: paidUntil.toISOString() }).eq('id', extra.id);
+  }
+  const { data: partnerAfter } = await admin.from('organizations').select('paid_until, referral_months_given').eq('id', partner.id).single();
+  expect(partnerAfter).toEqual({ paid_until: partner.paid_until, referral_months_given: 0 });
+  await admin.from('organizations').delete().in('id', [...referredByPartner, partner.id, ...others, ...(last ? [last] : [])]);
 });

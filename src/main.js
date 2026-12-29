@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods, createCreditNote } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
@@ -9,6 +9,7 @@ import { catalogFor, jobTypesFor, sampleTradeFor, trades } from './trades.js';
 import { depositHeld, jarsHeld, monthlyBills, regularCustomers } from './deliveries.js';
 import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, returnable, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
+import { referralProgress } from './referrals.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
 import { version as appVersion } from '../package.json';
@@ -476,14 +477,26 @@ function planSection() {
     : !plan.paid ? esc(renewalHint()) : '';
   return `<div class="notice"><strong>${t('Plan.')}</strong> ${esc(status)} ${buy}</div>${referralSection()}`;
 }
-// Owners share their code; a dealer they refer enters it, and both get a free month on the first payment.
+// Owners share their code; a dealer they refer enters it. Every 10 referred businesses that pay
+// earn the owner 1 free month (partners earn commission instead). Progress is filled in on open.
 function referralSection() {
   const code = organization?.referral_code;
   if (profile.role !== 'owner' || !code) return '';
   const message = t('I use TiruFix for GST bills, service jobs and spare parts. Use my code {code} when you set up your business: {link}', { code, link: `${appLinks.website}?ref=${code}` });
   const canEnter = !organization.referred_by && !organization.paid_until && Date.now() - new Date(organization.created_at).getTime() < 14 * 86400000;
   const enter = canEnter ? `<div class="referral-enter"><label for="referral-input">${t('Have a code from another dealer?')}</label><input id="referral-input" maxlength="6" autocapitalize="characters"><button class="button secondary" type="button" data-action="apply-referral">${t('Apply')}</button></div>` : '';
-  return `<div class="notice"><strong>${t('Refer a dealer')}.</strong> ${t('When a dealer you refer pays for their first plan, you both get 1 month free.')} ${t('Your referral code')}: <strong class="referral-code">${esc(code)}</strong> <a class="button secondary" href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noopener">${t('Share on WhatsApp')}</a>${enter}</div>`;
+  return `<div class="notice"><strong>${t('Refer a dealer')}.</strong> <span id="referral-progress"></span> ${t('Your referral code')}: <strong class="referral-code">${esc(code)}</strong> <a class="button secondary" href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noopener">${t('Share on WhatsApp')}</a>${enter}</div>`;
+}
+async function showReferralProgress() {
+  const slot = document.getElementById('referral-progress');
+  if (!slot || offlineSince) return;
+  try {
+    const progress = referralProgress(await loadReferrals(supabaseClient));
+    if (!slot.isConnected) return;
+    const counts = t('{count} businesses joined with your code, {paying} paying.', { count: progress.signedUp, paying: progress.paying });
+    slot.textContent = progress.partner ? counts
+      : `${t('For every 10 businesses you refer that pay for a plan, you get 1 month free. 120 paying businesses = 1 year free.')} ${counts} ${t('{left} more for your next free month. Free months earned: {months}.', { left: progress.toNext, months: progress.months })}`;
+  } catch { /* the code and share button still work without the counts */ }
 }
 async function enterReferral(button) {
   const code = document.getElementById('referral-input')?.value || '';
@@ -1407,6 +1420,7 @@ function openAccountSettings() {
     renderAuth('sign-in', t('Your account has been deleted.'));
   });
   document.querySelector('#active-form [type="submit"]').classList.add('danger');
+  showReferralProgress();
 }
 async function signOutOtherDevices(button) {
   if (offlineSince) { toast(t('You are offline. Try again once you are back online.')); return; }
