@@ -18,8 +18,9 @@ export function planStatus(organization: Organization | null, now = Date.now()):
   return { active: false };
 }
 
-// Google Play allows this app to unlock a plan bought on the website, but not to link to that
-// payment or show prices. Plain text naming the website is allowed.
+// Plans are bought on the website. The owner's Renew button opens the website's My account,
+// where they choose a plan and pay; the app unlocks as soon as the payment goes through.
 export const webAppAddress = 'clearflowro.in';
+export const renewUrl = 'https://clearflowro.in/?action=renew';
 export const renewalHint = () => t('To renew, sign in on our website, {address}, and open My account.', { address: webAppAddress });
 export const planEndedMessage = () => t('This business’s plan has ended. You can still view records.');

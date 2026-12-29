@@ -1057,4 +1057,6 @@ export default {
   "{cans} cans on {days} days": "{days} రోజుల్లో {cans} క్యాన్‌లు",
   "{count} customers to bill": "బిల్లు చేయాల్సిన {count} కస్టమర్లు",
   "{count} jars held": "{count} జార్‌లు దగ్గర",
+  "Renew on website": "వెబ్‌సైట్‌లో రెన్యూ చేయండి",
+  "Sign in to renew your TiruFix plan.": "మీ TiruFix ప్లాన్ రెన్యూ చేయడానికి సైన్ ఇన్ చేయండి.",
 };

@@ -1057,4 +1057,6 @@ export default {
   "{cans} cans on {days} days": "{days} ദിവസങ്ങളിൽ {cans} കാനുകൾ",
   "{count} customers to bill": "ബിൽ ചെയ്യാനുള്ള {count} ഉപഭോക്താക്കൾ",
   "{count} jars held": "{count} ജാറുകൾ കൈവശം",
+  "Renew on website": "വെബ്സൈറ്റിൽ പുതുക്കുക",
+  "Sign in to renew your TiruFix plan.": "നിങ്ങളുടെ TiruFix പ്ലാൻ പുതുക്കാൻ സൈൻ ഇൻ ചെയ്യുക.",
 };

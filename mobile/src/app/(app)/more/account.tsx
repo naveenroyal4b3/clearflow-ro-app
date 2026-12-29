@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Text } from 'react-native';
 import { Button, Card, CardTitle, Field, Notice, Screen, styles } from '@/components/ui';
-import { PlanNotice } from '@/components/PlanNotice';
+import { PlanNotice, RenewButton } from '@/components/PlanNotice';
 import { errorMessage, longDate } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { planStatus, renewalHint } from '@/lib/plan';
@@ -53,6 +53,7 @@ export default function Account() {
                 : plan.active ? t('Active.') : t('Ended. The workspace is read-only.')}
           </Text>
           {!plan.paid && organization?.trial_ends_at ? <Text style={styles.hint}>{renewalHint()}</Text> : null}
+          {plan.trial && plan.daysLeft > 3 ? <RenewButton /> : null}
         </Card>
       ) : null}
 
