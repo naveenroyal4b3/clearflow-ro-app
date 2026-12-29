@@ -8,6 +8,7 @@ export default function SalesLayout() {
     <Stack screenOptions={{ headerStyle: { backgroundColor: colors.paper }, headerTitleStyle: { color: colors.ink, fontWeight: '700' }, contentStyle: { backgroundColor: colors.canvas }, headerRight: headerWithFeedback() }}>
       <Stack.Screen name="index" options={{ title: t('Sales & invoices') }} />
       <Stack.Screen name="[id]" options={{ title: t('Document') }} />
+      <Stack.Screen name="return" options={{ title: t('Return items'), presentation: 'modal' }} />
       <Stack.Screen name="new" options={{ title: t('New document'), presentation: 'modal' }} />
     </Stack>
   );

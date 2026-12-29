@@ -42,7 +42,7 @@ export default function Report() {
       <View style={local.metrics}>
         <Metric label={t('Sales')} value={money(report.sales)} note={change === null ? t('{count} invoices', { count: report.invoices }) : t('{change}% vs last month · {count} invoices', { change: change > 0 ? `+${change}` : String(change), count: report.invoices })} />
         <Metric label={t('Collected')} value={money(report.collected)} note={t('{amount} still pending', { amount: money(report.pending) })} />
-        <Metric label={t('GST collected')} value={money(report.tax)} note={t('On this month’s invoices')} />
+        <Metric label={t('GST collected')} value={money(report.tax)} note={report.returns ? t('After {amount} of returns ({count} credit notes)', { amount: money(report.returns), count: report.creditNotes }) : t('On this month’s invoices')} />
         <Metric label={t('Service jobs done')} value={String(report.jobsDone)} note={t('{count} still open', { count: report.jobsOpen })} />
       </View>
       <Card>
@@ -65,7 +65,7 @@ export default function Report() {
       </Card>
       <Card>
         <CardTitle title={t('GSTR-1 for your accountant')} note={t('{count} GST invoices this month', { count: gstFiles.invoices })} />
-        <Text style={local.note}>{t('Three CSV files in the GST offline tool format: B2B, B2C small and HSN summary.')}</Text>
+        <Text style={local.note}>{t('CSV files in the GST offline tool format: B2B, B2C small, HSN summary and credit notes to businesses (CDNR).')}</Text>
         {gstFiles.files.map(file => (
           <Button key={file.name} label={t('Share {file} ({count} rows)', { file: file.name, count: file.rows })} variant="secondary" onPress={() => shareFile(file)} />
         ))}

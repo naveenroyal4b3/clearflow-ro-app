@@ -84,10 +84,29 @@ export function amountPaid(doc) {
   return round2(payments);
 }
 
-// What is still to be paid on an invoice (0 once it is paid or cancelled).
+// What is still to be paid on an invoice, after payments and credit notes (0 once it is paid or
+// cancelled).
 export function amountDue(doc) {
   if (doc.type !== 'Invoice' || doc.status === 'Paid' || doc.status === 'Cancelled') return 0;
-  return round2(Math.max(0, documentTotal(doc) - amountPaid(doc)));
+  return round2(Math.max(0, documentTotal(doc) - (Number(doc.credited) || 0) - amountPaid(doc)));
+}
+
+// What can still be returned of each product on an invoice: billed less earlier credit notes.
+export function returnable(invoice, documents) {
+  /** @type {Map<string, { productId: string, name: string, unit: string, qty: number, price: number }>} */
+  const left = new Map();
+  for (const item of invoice.items || []) {
+    const current = left.get(item.productId) || { productId: item.productId, name: item.name, unit: item.unit || 'Nos', qty: 0, price: Number(item.price) || 0 };
+    current.qty += Number(item.qty) || 0;
+    left.set(item.productId, current);
+  }
+  for (const note of documents.filter(doc => doc.type === 'Credit note' && doc.status !== 'Cancelled' && doc.originalId === invoice.id)) {
+    for (const item of note.items || []) {
+      const current = left.get(item.productId);
+      if (current) current.qty -= Number(item.qty) || 0;
+    }
+  }
+  return [...left.values()].map(item => ({ ...item, qty: round2(item.qty) })).filter(item => item.qty > 0);
 }
 
 // Invoices not yet paid or cancelled, oldest due first. daysOverdue is 0 or more once the due
@@ -118,6 +137,8 @@ export function whatsappLink(phone, text = '') {
 export function monthReport(data, month) {
   const invoices = data.documents.filter(doc => doc.type === 'Invoice' && doc.status !== 'Cancelled' && doc.date.startsWith(month));
   const quotations = data.documents.filter(doc => doc.type === 'Quotation' && doc.status !== 'Cancelled' && doc.date.startsWith(month));
+  // Returns in the month (credit notes) come off its sales and GST.
+  const creditNotes = data.documents.filter(doc => doc.type === 'Credit note' && doc.status !== 'Cancelled' && doc.date.startsWith(month));
   let sales = 0;
   let tax = 0;
   let collected = 0;
@@ -137,6 +158,13 @@ export function monthReport(data, month) {
       byProduct.set(key, current);
     });
   }
+  let returns = 0;
+  for (const note of creditNotes) {
+    const bill = taxBreakup(note.items || [], { gstEnabled: note.gst });
+    sales -= bill.total;
+    tax -= bill.total - bill.taxable;
+    returns += bill.total;
+  }
   const jobs = data.jobs.filter(job => job.date.startsWith(month));
   const purchases = (data.purchases || []).filter(bill => bill.date.startsWith(month)).map(purchaseTotals);
   const purchased = purchases.reduce((sum, bill) => sum + bill.total, 0);
@@ -147,7 +175,9 @@ export function monthReport(data, month) {
     sales: round(sales),
     tax: round(tax),
     collected: round(collected),
-    pending: round(sales - collected),
+    pending: round(Math.max(0, sales - collected)),
+    returns: round(returns),
+    creditNotes: creditNotes.length,
     invoices: invoices.length,
     purchases: purchases.length,
     purchased: round(purchased),

@@ -47,12 +47,16 @@ export type Product = {
 export type Job = { id: string; customerId: string; type: string; date: string; technician: string; status: string; notes: string };
 export type LineItem = { productId: string; name: string; qty: number; price: number; gst: number; hsn: string; unit: string; discount: number };
 export type SalesDocument = {
-  id: string; type: 'Quotation' | 'Invoice'; customerId: string; date: string; due: string; gst: boolean; status: string;
+  id: string; type: 'Quotation' | 'Invoice' | 'Credit note'; customerId: string; date: string; due: string; gst: boolean; status: string;
   seller: { name: string; gstin: string; address: string; state: string; phone: string };
   buyer: { name: string; gstin: string; address: string; state: string };
   items: LineItem[];
   // Payments recorded on an invoice: an advance, part payments or the rest.
   payments?: Payment[];
+  // A credit note's invoice and why the goods came back; on an invoice, what credit notes took off.
+  originalId?: string;
+  reason?: string;
+  credited?: number;
 };
 export type Payment = { id: string; date: string; amount: number; method: string; note: string };
 export type Feedback = {

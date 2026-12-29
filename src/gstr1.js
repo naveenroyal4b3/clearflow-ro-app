@@ -38,6 +38,7 @@ export function gstr1(documents, month, detailsFor) {
     .filter(doc => doc.type === 'Invoice' && doc.gst && doc.status !== 'Cancelled' && doc.date.startsWith(month))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const b2b = [['GSTIN/UIN of Recipient', 'Receiver Name', 'Invoice Number', 'Invoice date', 'Invoice Value', 'Place Of Supply', 'Reverse Charge', 'Applicable % of Tax Rate', 'Invoice Type', 'E-Commerce GSTIN', 'Rate', 'Taxable Value', 'Cess Amount']];
+  const cdnr = [['GSTIN/UIN of Recipient', 'Receiver Name', 'Note Number', 'Note Date', 'Note Type', 'Place Of Supply', 'Reverse Charge', 'Note Supply Type', 'Note Value', 'Applicable % of Tax Rate', 'Rate', 'Taxable Value', 'Cess Amount']];
   const b2csTotals = new Map();
   const hsnTotals = new Map();
   for (const doc of invoices) {
@@ -67,6 +68,33 @@ export function gstr1(documents, month, detailsFor) {
       }
     }
   }
+  const notes = documents
+    .filter(doc => doc.type === 'Credit note' && doc.gst && doc.status !== 'Cancelled' && doc.date.startsWith(month))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  for (const doc of notes) {
+    const { buyer, tax } = detailsFor(doc);
+    const place = placeOfSupply(tax.placeOfSupply);
+    const byRate = new Map();
+    for (const row of tax.rows) {
+      byRate.set(row.rate, round((byRate.get(row.rate) || 0) + row.taxable));
+      const key = `${row.hsn || ''}|${row.rate}`;
+      const hsn = hsnTotals.get(key) || { hsn: row.hsn || '', name: row.name, unit: isService(row.hsn) ? 'NA' : uqc[row.unit] || 'OTH-OTHERS', rate: row.rate, qty: 0, value: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0 };
+      if (!isService(row.hsn)) hsn.qty -= Number(row.qty) || 0;
+      hsn.value -= row.total;
+      hsn.taxable -= row.taxable;
+      hsn.igst -= row.igst;
+      hsn.cgst -= row.cgst;
+      hsn.sgst -= row.sgst;
+      hsnTotals.set(key, hsn);
+    }
+    for (const [rate, taxable] of byRate) {
+      if (buyer.gstin) cdnr.push([buyer.gstin, buyer.name, doc.id, gstDate(doc.date), 'C', place, 'N', 'Regular B2B', money(tax.total), '', rate, money(taxable), '0.00']);
+      else {
+        const key = `${place}|${rate}`;
+        b2csTotals.set(key, { place, rate, taxable: round((b2csTotals.get(key)?.taxable || 0) - taxable) });
+      }
+    }
+  }
   const b2cs = [['Type', 'Place Of Supply', 'Rate', 'Applicable % of Tax Rate', 'Taxable Value', 'Cess Amount', 'E-Commerce GSTIN'],
     ...[...b2csTotals.values()].sort((a, b) => a.place.localeCompare(b.place) || a.rate - b.rate).map(item => ['OE', item.place, item.rate, '', money(item.taxable), '0.00', ''])];
   const hsn = [['HSN', 'Description', 'UQC', 'Total Quantity', 'Total Value', 'Rate', 'Taxable Value', 'Integrated Tax Amount', 'Central Tax Amount', 'State/UT Tax Amount', 'Cess Amount'],
@@ -76,7 +104,8 @@ export function gstr1(documents, month, detailsFor) {
     files: [
       { name: `GSTR1-${month}-b2b.csv`, text: csv(b2b), rows: b2b.length - 1 },
       { name: `GSTR1-${month}-b2cs.csv`, text: csv(b2cs), rows: b2cs.length - 1 },
-      { name: `GSTR1-${month}-hsn.csv`, text: csv(hsn), rows: hsn.length - 1 }
+      { name: `GSTR1-${month}-hsn.csv`, text: csv(hsn), rows: hsn.length - 1 },
+      { name: `GSTR1-${month}-cdnr.csv`, text: csv(cdnr), rows: cdnr.length - 1 }
     ]
   };
 }
