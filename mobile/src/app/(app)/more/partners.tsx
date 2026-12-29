@@ -63,7 +63,7 @@ export default function Partners() {
             <Text style={local.note}>{`${commissionRules.share * 100}% of each payment a partner's business makes in its first ${commissionRules.months} months, counted in the month it was paid. Pay by the 10th of the next month.`}</Text>
           </View>
         }
-        ListEmptyComponent={loading ? undefined : <Empty text="No business has signed up with a referral code yet." />}
+        ListEmptyComponent={loading ? undefined : <Empty text="No partners yet. Mark one in Supabase (organizations.is_partner = true); the businesses they bring in then show here." />}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         renderItem={({ item }) => (
           <Pressable style={local.card} onPress={() => setOpen(current => current === item.id ? '' : item.id)} accessibilityRole="button" accessibilityHint="Shows or hides the partner's businesses">
