@@ -27,7 +27,7 @@ async function selectOrganization(client, table, organizationId) {
 
 export async function loadWorkspace(client, profile) {
   const organizationId = profile.organization_id;
-  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems] = await Promise.all([
+  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits] = await Promise.all([
     selectOrganization(client, 'customers', organizationId),
     selectOrganization(client, 'products', organizationId),
     selectOrganization(client, 'product_prices', organizationId),
@@ -39,8 +39,8 @@ export async function loadWorkspace(client, profile) {
     selectOrganization(client, 'profiles', organizationId),
     // AMC contracts, suppliers and purchase bills are the owner's; other roles read none.
     ...(profile.role === 'owner'
-      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items'].map(table => selectOrganization(client, table, organizationId))
-      : [[], [], [], []])
+      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits'].map(table => selectOrganization(client, table, organizationId))
+      : [[], [], [], [], [], []])
   ]);
 
   const priceByProduct = new Map();
@@ -122,6 +122,9 @@ export async function loadWorkspace(client, profile) {
       status: item.status
     })),
     suppliers: suppliers.map(item => ({ id: item.id, name: item.name, phone: item.phone || '', gstin: item.gstin || '', state: item.state_code || '', address: item.address || '' })),
+    // Water can deliveries and jar deposits (packaged drinking water businesses).
+    deliveries: deliveries.map(item => ({ id: item.id, customerId: item.customer_id, productId: item.product_id, date: item.delivered_on, qty: Number(item.quantity) || 0, empties: item.empties_returned || 0, note: item.note || '', documentId: item.document_id || '' })),
+    deposits: deposits.map(item => ({ id: item.id, customerId: item.customer_id, date: item.paid_on, jars: item.jars || 0, amount: Number(item.amount) || 0, method: item.method, note: item.note || '' })),
     purchases: bills.map(bill => ({
       id: bill.id,
       supplierId: bill.supplier_id,
@@ -246,6 +249,30 @@ export async function saveWorkspaceRecords(client, profile, collection, records,
       notes: item.notes || '',
       status: item.status || 'Active',
       updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'deliveries') {
+    result = await client.from('deliveries').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      customer_id: item.customerId,
+      product_id: item.productId,
+      delivered_on: item.date,
+      quantity: Number(item.qty) || 0,
+      empties_returned: Math.max(0, Math.round(Number(item.empties) || 0)),
+      note: item.note || '',
+      document_id: item.documentId || null,
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'deposits') {
+    result = await client.from('jar_deposits').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      customer_id: item.customerId,
+      paid_on: item.date,
+      jars: Math.round(Number(item.jars) || 0),
+      amount: Number(item.amount),
+      method: item.method || 'Cash',
+      note: item.note || ''
     })), { onConflict: 'organization_id,id' });
   } else if (collection === 'suppliers') {
     result = await client.from('suppliers').upsert(entries.map(item => ({
@@ -409,6 +436,31 @@ export async function ensureWalkInCustomer(client, profile, customers) {
   if (customers.some(item => item.id === walkInCustomerId)) return walkInCustomerId;
   await saveWorkspaceRecords(client, profile, 'customers', [{ id: walkInCustomerId, name: 'Walk-in customer', phone: '00000 00000', email: '', address: '', type: 'Residential', installed: '', purifier: '', notes: 'Counter sales without a customer record.', gstin: '', state: '' }]);
   return walkInCustomerId;
+}
+
+/**
+ * Removes a day's delivery row (one entered by mistake). Billed deliveries are kept.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {string} organizationId
+ * @param {string} id
+ */
+export async function deleteDelivery(client, organizationId, id) {
+  const { error } = await client.from('deliveries').delete().eq('organization_id', organizationId).eq('id', id).is('document_id', null);
+  if (error) throw error;
+}
+
+/**
+ * Bills a customer's deliveries for a month: one invoice with a line per product at the given
+ * prices, then marks those deliveries as billed. Returns the invoice number.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ customerId: string, date: string, due: string, gst: boolean, lines: { productId: string, qty: number, price: number }[], deliveryIds: string[] }} bill
+ * @param {string} organizationId
+ */
+export async function billDeliveries(client, organizationId, bill) {
+  const documentId = await createSalesDocument(client, { type: 'Invoice', customerId: bill.customerId, date: bill.date, due: bill.due, gst: bill.gst, items: bill.lines.map(line => ({ productId: line.productId, qty: line.qty, price: line.price, discount: 0 })) });
+  const { error } = await client.from('deliveries').update({ document_id: documentId, updated_at: new Date().toISOString() }).eq('organization_id', organizationId).in('id', bill.deliveryIds);
+  if (error) throw error;
+  return documentId;
 }
 
 /**

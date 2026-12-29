@@ -79,10 +79,15 @@ export type WorkspaceData = {
   amc: AmcContract[];
   suppliers: Supplier[];
   purchases: PurchaseBill[];
+  // Water can deliveries and jar deposits (packaged drinking water businesses).
+  deliveries?: Delivery[];
+  deposits?: Deposit[];
   feedback: Feedback[];
   accounts: Account[];
 };
 
+export type Delivery = { id: string; customerId: string; productId: string; date: string; qty: number; empties: number; note: string; documentId: string };
+export type Deposit = { id: string; customerId: string; date: string; jars: number; amount: number; method: string; note: string };
 export const emptyData: WorkspaceData = { customers: [], products: [], jobs: [], documents: [], feedback: [], accounts: [], amc: [], suppliers: [], purchases: [] };
 // English labels; show them with t(roleLabels[role]).
 export const roleLabels: Record<Role, string> = { owner: msg('Business owner'), technician: msg('Technician'), shop: msg('Shop'), customer: msg('Customer') };

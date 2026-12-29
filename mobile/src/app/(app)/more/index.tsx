@@ -10,12 +10,13 @@ import { useSession } from '@/lib/session';
 import { supportLink } from '@/lib/shared';
 import { roleLabels } from '@/lib/types';
 
-type Item = { href?: Href; url?: () => string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean };
+type Item = { href?: Href; url?: () => string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean; waterOnly?: boolean };
 // Labels and notes are English, shown with t().
 const items: Item[] = [
   { href: '/more/account', label: msg('My account'), note: msg('Plan, other devices, delete account'), icon: 'person-circle-outline' },
   { href: '/more/business', label: msg('Business details'), note: msg('Printed as the seller on invoices'), icon: 'business-outline', ownerOnly: true },
   { href: '/more/report', label: msg('Business report'), note: msg('Sales, collections and best sellers by month'), icon: 'bar-chart-outline', ownerOnly: true },
+  { href: '/more/deliveries', label: msg('Deliveries'), note: msg('Water cans each day, empties, monthly bills and deposits'), icon: 'car-outline', ownerOnly: true, waterOnly: true },
   { href: '/more/amc', label: msg('AMC contracts'), note: msg('Yearly maintenance contracts and renewals'), icon: 'shield-checkmark-outline', ownerOnly: true },
   { href: '/more/purchases', label: msg('Purchases'), note: msg('Bills from suppliers; stock goes up by itself'), icon: 'cart-outline', ownerOnly: true },
   { href: '/more/team', label: msg('Team & access'), note: msg('Invite technicians, shops and customers'), icon: 'people-circle-outline', ownerOnly: true },
@@ -48,7 +49,7 @@ export default function More() {
         <Text style={local.note}>{organization?.name}</Text>
       </View>
       <View style={local.list}>
-        {items.filter(item => (owner || !item.ownerOnly) && (admin || !item.adminOnly)).map(item => (
+        {items.filter(item => (owner || !item.ownerOnly) && (admin || !item.adminOnly) && (!item.waterOnly || (organization?.business_types || []).includes('water'))).map(item => (
           <Pressable key={item.label} style={local.item} accessibilityRole="button" onPress={() => { if (item.url) Linking.openURL(item.url()); else if (item.href) router.push(item.href); }}>
             <Ionicons name={item.icon} size={24} color={colors.teal} />
             <View style={{ flex: 1 }}>

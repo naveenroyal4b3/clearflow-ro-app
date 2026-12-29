@@ -1,11 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
 import { catalog, catalogItem, isService, productCategories, productUnits } from './catalog.js';
 import { parsePriceList, priceListTemplate } from './price-import.js';
 import { catalogFor, jobTypesFor, sampleTradeFor, trades } from './trades.js';
+import { depositHeld, jarsHeld, monthlyBills, regularCustomers } from './deliveries.js';
 import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
@@ -41,7 +42,7 @@ msg('Invoice'); msg('Quotation');
 msg('Purifiers'); msg('Accessories'); msg('Spare parts'); msg('Materials'); msg('Services');
 msg('Cash'); msg('UPI'); msg('Card'); msg('Bank transfer'); msg('Cheque');
 // Appliance types (applianceGroups in product-icons.js), shown with t().
-msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('AC & refrigeration'); msg('Glass, aluminium & fabrication'); msg('Home services'); msg('Packaged drinking water'); msg('General & provisional store'); msg('Groceries & daily needs'); msg('Groceries'); msg('Walk-in customer'); msg('Paints & painting'); msg('Appliances & RO'); msg('Paint shop'); msg('Electrical & plumbing'); msg('Interiors & carpentry'); msg('Construction'); msg('Exteriors, glass & roofing'); msg('Interiors & furniture'); msg('Electrical'); msg('Hardware & tools'); msg('Paints & painting'); msg('Plumbing & sanitary'); msg('Solar'); msg('Water purifiers'); msg('Air conditioners'); msg('Refrigerators & freezers'); msg('Washing machines & dishwashers'); msg('TVs & audio'); msg('Kitchen appliances'); msg('Water heaters'); msg('Coolers, fans & room heaters'); msg('Cleaning & personal care'); msg('Inverters, batteries & stabilizers'); msg('Water pumps'); msg('Other');
+msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('AC & refrigeration'); msg('Glass, aluminium & fabrication'); msg('Home services'); msg('Packaged drinking water'); msg('General & provisional store'); msg('Groceries & daily needs'); msg('Groceries'); msg('Walk-in customer'); msg('Taken'); msg('Refunded'); msg('Paints & painting'); msg('Appliances & RO'); msg('Paint shop'); msg('Electrical & plumbing'); msg('Interiors & carpentry'); msg('Construction'); msg('Exteriors, glass & roofing'); msg('Interiors & furniture'); msg('Electrical'); msg('Hardware & tools'); msg('Paints & painting'); msg('Plumbing & sanitary'); msg('Solar'); msg('Water purifiers'); msg('Air conditioners'); msg('Refrigerators & freezers'); msg('Washing machines & dishwashers'); msg('TVs & audio'); msg('Kitchen appliances'); msg('Water heaters'); msg('Coolers, fans & room heaters'); msg('Cleaning & personal care'); msg('Inverters, batteries & stabilizers'); msg('Water pumps'); msg('Other');
 msg('Active'); msg('Inactive');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
@@ -49,7 +50,7 @@ msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -83,6 +84,11 @@ let organization = null;
 let view = 'overview';
 let salesTab = 'All documents';
 let amcFilter = 'Running';
+let deliveryTab = 'Day';
+let deliveryDate = '';
+let deliveryMonth = '';
+let deliveryProduct = '';
+let deliveryExtra = [];
 let catalogTab = 'All products';
 let catalogType = 'all';
 let searchQuery = '';
@@ -352,7 +358,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -504,6 +510,7 @@ function render() {
   if (view === 'catalog') renderCatalog();
   if (view === 'amc') renderAmc();
   if (view === 'purchases') renderPurchases();
+  if (view === 'deliveries') { if (!deliveryDate) deliveryDate = isoToday(); renderDeliveries(); }
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1134,10 +1141,11 @@ function openMoreMenu() {
   const tools = [
     ['catalog', t('Product catalogue'), icons.product],
     ['amc', t('AMC contracts'), icons.calendar],
+    ...(isWaterBusiness() ? [['deliveries', t('Deliveries'), icons.calendar]] : []),
     ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1245,6 +1253,98 @@ function openPriceStep(chosen) {
     const skipped = chosen.length - products.length;
     toast(skipped ? t('{count} products added. {skipped} without a price were left out.', { count: products.length, skipped }) : t('{count} products added', { count: products.length }));
   }, true);
+}
+// Water can deliveries (packaged drinking water businesses): the day's cans and empties per
+// customer, each customer's monthly bill, and the jars and deposits each one holds. Owner only.
+const deliveryTabs = [msg('Day'), msg('Monthly bills'), msg('Jars & deposits')];
+const isWaterBusiness = () => (organization?.business_types || []).includes('water');
+// The can most deliveries are of: a 20 L can if there is one, else the first product.
+function defaultCan() {
+  return data.products.find(item => /20\s*l/i.test(item.name) && !isService(item)) || data.products.find(item => !isService(item)) || data.products[0];
+}
+function renderDeliveries() {
+  const list = data.deliveries || [];
+  const tabs = `<div class="tabs">${deliveryTabs.map(tab => `<button class="tab ${deliveryTab === tab ? 'active' : ''}" data-delivery-tab="${tab}">${t(tab)}</button>`).join('')}</div>`;
+  const head = pageHead(t('Water cans'), t('Deliveries'), t('Cans delivered and empties collected each day, billed once a month.'), '');
+  if (!data.products.length) { page.innerHTML = `${head}<div class="notice">${t('Add your 20 L can as a product first, from the ready-made list.')} <button class="button secondary" data-action="add-from-catalogue">${t('Add from ready-made list')}</button></div>`; return; }
+  if (deliveryTab === 'Monthly bills') {
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, index) => { const date = new Date(now.getFullYear(), now.getMonth() - index, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; });
+    if (!months.includes(deliveryMonth)) deliveryMonth = months[0];
+    const label = value => new Intl.DateTimeFormat(getLanguage(), { month: 'long', year: 'numeric' }).format(new Date(`${value}-01T00:00:00`));
+    const bills = monthlyBills(list, data.products, deliveryMonth, Boolean(organization?.gstin));
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="toolbar delivery-toolbar"><select class="filter-select" id="delivery-month">${months.map(value => `<option value="${value}" ${value === deliveryMonth ? 'selected' : ''}>${esc(label(value))}</option>`).join('')}</select><span class="role-tag">${esc(t('{count} customers to bill', { count: bills.length }))}</span></div><div class="table-scroll"><table><thead><tr><th>${t('Customer')}</th><th>${t('Days')}</th><th>${t('Cans')}</th><th>${t('Amount')}</th><th></th></tr></thead><tbody>${bills.length ? bills.map(bill => `<tr><td><strong>${esc(customer(bill.customerId).name)}</strong></td><td>${bill.days}</td><td>${bill.cans}</td><td><strong>${money(bill.total)}</strong></td><td><button class="button small-button" data-bill-customer="${esc(bill.customerId)}">${t('Make bill')}</button></td></tr>`).join('') : `<tr><td colspan="5" class="empty">${t('Nothing to bill for this month.')}</td></tr>`}</tbody></table></div></section>`;
+    page.querySelector('#delivery-month').addEventListener('change', event => { deliveryMonth = event.target.value; renderDeliveries(); });
+    return;
+  }
+  if (deliveryTab === 'Jars & deposits') {
+    const ids = [...new Set([...list.map(item => item.customerId), ...(data.deposits || []).map(item => item.customerId)])];
+    const rows = ids.map(id => ({ id, name: customer(id).name, jars: jarsHeld(list, id), deposit: depositHeld(data.deposits || [], id) })).sort((a, b) => b.jars - a.jars || a.name.localeCompare(b.name));
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="table-scroll"><table><thead><tr><th>${t('Customer')}</th><th>${t('Jars held')}</th><th>${t('Deposit')}</th><th></th></tr></thead><tbody>${rows.length ? rows.map(row => `<tr><td><strong>${esc(row.name)}</strong></td><td><strong>${row.jars}</strong></td><td>${money(row.deposit.amount)}${row.deposit.jars ? `<div class="muted-cell">${esc(t('for {count} jars', { count: row.deposit.jars }))}</div>` : ''}</td><td><button class="button secondary small-button" data-deposit-customer="${esc(row.id)}">${t('Deposit')}</button></td></tr>`).join('') : `<tr><td colspan="4" class="empty">${t('No deliveries yet.')}</td></tr>`}</tbody></table></div></section>`;
+    return;
+  }
+  // Day: a row per regular customer and per customer delivered to that day.
+  const can = data.products.find(item => item.id === deliveryProduct) || defaultCan();
+  deliveryProduct = can.id;
+  const onDay = list.filter(item => item.date === deliveryDate && item.productId === can.id);
+  const ids = [...new Set([...regularCustomers(list, data.customers, deliveryDate).map(item => item.id), ...onDay.map(item => item.customerId), ...deliveryExtra])];
+  const rows = ids.map(id => ({ person: customer(id), id, entry: onDay.find(item => item.customerId === id) })).sort((a, b) => a.person.name.localeCompare(b.person.name));
+  const others = data.customers.filter(item => !ids.includes(item.id));
+  page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="toolbar delivery-toolbar"><input type="date" class="filter-select" id="delivery-date" value="${esc(deliveryDate)}" max="${isoToday()}"><select class="filter-select" id="delivery-product" aria-label="${esc(t('Product'))}">${data.products.filter(item => !isService(item)).map(item => `<option value="${esc(item.id)}" ${item.id === can.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select>${others.length ? `<select class="filter-select" id="delivery-add"><option value="">${t('+ Add customer')}</option>${others.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}</select>` : ''}</div><div class="table-scroll"><table class="delivery-table"><thead><tr><th>${t('Customer')}</th><th>${t('Jars held')}</th><th>${t('Cans delivered')}</th><th>${t('Empties returned')}</th></tr></thead><tbody>${rows.length ? rows.map(row => `<tr data-delivery-row="${esc(row.id)}" data-entry="${esc(row.entry?.id || '')}"><td><strong>${esc(row.person.name)}</strong><div class="muted-cell">${esc(row.person.address || '')}</div>${row.entry?.documentId ? `<div class="muted-cell">${esc(t('Billed on {id}', { id: row.entry.documentId }))}</div>` : ''}</td><td>${jarsHeld(list, row.id)}</td><td><input class="price-input" type="number" min="0" step="1" inputmode="numeric" name="qty" value="${row.entry ? row.entry.qty : ''}" ${row.entry?.documentId ? 'disabled' : ''} aria-label="${esc(t('Cans delivered to {name}', { name: row.person.name }))}"></td><td><input class="price-input" type="number" min="0" step="1" inputmode="numeric" name="empties" value="${row.entry ? row.entry.empties : ''}" ${row.entry?.documentId ? 'disabled' : ''} aria-label="${esc(t('Empties returned by {name}', { name: row.person.name }))}"></td></tr>`).join('') : `<tr><td colspan="4" class="empty">${t('No regular customers yet. Add a customer above to start.')}</td></tr>`}</tbody></table></div><div class="modal-actions delivery-save"><button class="button" data-action="save-deliveries">${t('Save deliveries')}</button></div></section>`;
+  page.querySelector('#delivery-date').addEventListener('change', event => { deliveryDate = event.target.value || isoToday(); deliveryExtra = []; renderDeliveries(); });
+  page.querySelector('#delivery-product').addEventListener('change', event => { deliveryProduct = event.target.value; renderDeliveries(); });
+  page.querySelector('#delivery-add')?.addEventListener('change', event => { if (event.target.value) { deliveryExtra.push(event.target.value); renderDeliveries(); } });
+}
+async function saveDeliveries(button) {
+  if (planBlocked()) return;
+  const save = [];
+  const remove = [];
+  page.querySelectorAll('[data-delivery-row]').forEach(row => {
+    const qty = Math.max(0, Number(row.querySelector('[name="qty"]').value) || 0);
+    const empties = Math.max(0, Math.round(Number(row.querySelector('[name="empties"]').value) || 0));
+    const existing = (data.deliveries || []).find(item => item.id === row.dataset.entry);
+    if (existing?.documentId) return;
+    if (!qty && !empties) { if (existing) remove.push(existing.id); return; }
+    save.push({ id: existing?.id || `DL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId: row.dataset.deliveryRow, productId: deliveryProduct, date: deliveryDate, qty, empties, note: existing?.note || '', documentId: '' });
+  });
+  if (!save.length && !remove.length) { toast(t('Enter the cans delivered or empties returned.')); return; }
+  button.disabled = true;
+  try {
+    if (save.length) await saveWorkspaceRecords(supabaseClient, profile, 'deliveries', save);
+    for (const id of remove) await deleteDelivery(supabaseClient, profile.organization_id, id);
+    data = await loadWorkspace(supabaseClient, profile);
+    deliveryExtra = [];
+    render();
+    toast(t('Deliveries saved for {date}', { date: date(deliveryDate) }));
+  } catch (error) { button.disabled = false; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+async function billCustomer(customerId) {
+  if (planBlocked()) return;
+  const bill = monthlyBills(data.deliveries || [], data.products, deliveryMonth, Boolean(organization?.gstin)).find(item => item.customerId === customerId);
+  if (!bill) return;
+  if (!confirm(t('Make an invoice for {name}: {cans} cans, {amount}?', { name: customer(customerId).name, cans: bill.cans, amount: money(bill.total) }))) return;
+  try {
+    const today = isoToday();
+    const due = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const id = await billDeliveries(supabaseClient, profile.organization_id, { customerId, date: today, due, gst: Boolean(organization?.gstin), lines: bill.lines, deliveryIds: bill.deliveryIds });
+    data = await loadWorkspace(supabaseClient, profile);
+    render();
+    toast(t('Invoice {id} made', { id }));
+  } catch (error) { toast(errorMessage(error, t('Could not make the bill. Check that the cans are in stock, then try again.'))); }
+}
+// A deposit taken for jars, or refunded when jars come back for good.
+function openDepositForm(customerId) {
+  if (planBlocked()) return;
+  const held = depositHeld(data.deposits || [], customerId);
+  showModal(t('Jar deposit'), `${customer(customerId).name} · ${t('{amount} held for {count} jars', { amount: money(held.amount), count: held.jars })}`, `<div class="form-grid"><div class="field"><label for="deposit-kind">${t('Deposit')}</label><select id="deposit-kind" name="kind"><option value="taken">${t('Taken')}</option><option value="refunded">${t('Refunded')}</option></select></div><div class="field"><label for="deposit-jars">${t('Jars')}</label><input id="deposit-jars" name="jars" type="number" min="0" step="1" value="1" required></div><div class="field"><label for="deposit-amount">${t('Amount (₹) *')}</label><input id="deposit-amount" name="amount" type="number" min="1" step="any" required></div><div class="field"><label for="deposit-date">${t('Date')}</label><input id="deposit-date" name="date" type="date" value="${isoToday()}" max="${isoToday()}" required></div><div class="field"><label for="deposit-method">${t('Paid by')}</label><select id="deposit-method" name="method">${paymentMethods.map(method => `<option value="${method}">${t(method)}</option>`).join('')}</select></div><div class="field"><label for="deposit-note">${t('Note')}</label><input id="deposit-note" name="note" maxlength="200"></div></div>`, t('Save deposit'), async values => {
+    const sign = values.get('kind') === 'refunded' ? -1 : 1;
+    const amount = Number(values.get('amount'));
+    if (!(amount > 0)) throw new Error(t('Enter an amount above zero.'));
+    const entry = { id: `JD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId, date: String(values.get('date')), jars: sign * Math.round(Number(values.get('jars')) || 0), amount: sign * amount, method: String(values.get('method')), note: String(values.get('note') || '') };
+    await saveWorkspaceRecords(supabaseClient, profile, 'deposits', [entry]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Deposit saved'));
+  });
 }
 // The seller details printed on quotations and GST invoices.
 function openBusinessForm() {
@@ -1512,6 +1612,13 @@ document.addEventListener('click', event => {
   if (serviceFor) openJobForm(null, { customerId: serviceFor, type: 'Service / cleaning' });
   if (action === 'new-sale') openSaleForm();
   if (action === 'new-product') openProductForm();
+  if (action === 'save-deliveries') saveDeliveries(event.target.closest('[data-action]'));
+  const deliveryTabValue = event.target.closest('[data-delivery-tab]')?.dataset.deliveryTab;
+  if (deliveryTabValue) { deliveryTab = deliveryTabValue; renderDeliveries(); }
+  const billFor = event.target.closest('[data-bill-customer]')?.dataset.billCustomer;
+  if (billFor) billCustomer(billFor);
+  const depositFor = event.target.closest('[data-deposit-customer]')?.dataset.depositCustomer;
+  if (depositFor) openDepositForm(depositFor);
   if (action === 'add-from-catalogue') openCatalogPicker();
   if (action === 'save-business-types') saveBusinessTypes(event.target.closest('[data-action]'));
   if (action === 'import-price-list') openImportForm();

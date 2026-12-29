@@ -4,7 +4,7 @@
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem } from './catalog';
-import type { AmcContract, Customer, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
+import type { AmcContract, Customer, Delivery, Deposit, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
 type TaxRow<T> = T & { discount: number; taxable: number; rate: number; cgst: number; sgst: number; igst: number; total: number };
@@ -22,7 +22,7 @@ type GstModule = {
   validUpi: (value: string) => string;
 };
 
-type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers';
+type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits';
 type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
@@ -57,6 +57,12 @@ type PartnersModule = {
   commissionRules: { share: number; months: number };
   partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; paying: number; trials: number }[];
 };
+type DeliveriesModule = {
+  jarsHeld: (deliveries: Delivery[], customerId: string) => number;
+  depositHeld: (deposits: Deposit[], customerId: string) => { amount: number; jars: number };
+  regularCustomers: <T extends { id: string; name: string }>(deliveries: Delivery[], customers: T[], date: string) => T[];
+  monthlyBills: (deliveries: Delivery[], products: { id: string; customer?: number; gst: number }[], month: string, gstEnabled: boolean) => { customerId: string; lines: { productId: string; qty: number; price: number; gst: number }[]; cans: number; days: number; total: number; deliveryIds: string[] }[];
+};
 type TradesModule = {
   trades: [string, string][];
   tradeKeys: string[];
@@ -81,6 +87,8 @@ type DataModule = {
   updateOrganization: (client: SupabaseClient, organizationId: string, details: { name: string; gstin: string; address: string; state: string; phone: string; upi?: string; businessTypes?: string[] }) => Promise<Organization>;
   setBusinessTypes: (client: SupabaseClient, organizationId: string, types: string[]) => Promise<Organization>;
   walkInCustomerId: string;
+  deleteDelivery: (client: SupabaseClient, organizationId: string, id: string) => Promise<void>;
+  billDeliveries: (client: SupabaseClient, organizationId: string, bill: { customerId: string; date: string; due: string; gst: boolean; lines: { productId: string; qty: number; price: number }[]; deliveryIds: string[] }) => Promise<string>;
   ensureWalkInCustomer: (client: SupabaseClient, profile: Profile, customers: { id: string }[]) => Promise<string>;
   loadAuditLog: (client: SupabaseClient, organizationId: string, limit?: number) => Promise<{ id: number; table_name: string; record_id: string; action: string; changed_by: string | null; changed_at: string }[]>;
   uploadProductImage: (client: SupabaseClient, organizationId: string, productId: string, file: ArrayBuffer | Blob, contentType?: string) => Promise<string>;
@@ -165,12 +173,15 @@ export const { commissionRules, partnerSales } = partnersModule;
 const tradesModule: TradesModule = require('../../../src/trades.js');
 export const { trades, tradeKeys, tradesOf, catalogFor, jobTypesFor, sampleTradeFor } = tradesModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const deliveriesModule: DeliveriesModule = require('../../../src/deliveries.js');
+export const { jarsHeld, depositHeld, regularCustomers, monthlyBills } = deliveriesModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
 
 export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords, validPhone, joinPhone, splitPhone, validUpi } = gst;
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
-  signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, loadAuditLog,
+  signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, deleteDelivery, billDeliveries, loadAuditLog,
   uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods
 } = data;
