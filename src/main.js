@@ -65,6 +65,8 @@ const authLinkType = authLinkParams.get('type');
 const authLinkError = authLinkParams.get('error_description');
 // The public delete-account page links here so people can delete their account from the web.
 let deleteAccountRequested = new URLSearchParams(window.location.search).get('action') === 'delete-account';
+// The app's Renew button links here, to choose a plan in My account.
+let renewRequested = new URLSearchParams(window.location.search).get('action') === 'renew';
 // A referral link (?ref=CODE) fills in the code when this visitor sets up their business.
 const referralParam = new URLSearchParams(window.location.search).get('ref') || '';
 if (/^[A-Za-z0-9]{6}$/.test(referralParam)) { try { localStorage.setItem('clearflow-ref', referralParam.toUpperCase()); } catch { /* optional */ } }
@@ -350,6 +352,11 @@ function showWorkspace() {
   authRoot.hidden = true;
   appShell.hidden = false;
   render();
+  if (renewRequested) {
+    renewRequested = false;
+    window.history.replaceState(null, '', window.location.pathname);
+    openAccountSettings();
+  }
   if (deleteAccountRequested) {
     deleteAccountRequested = false;
     window.history.replaceState(null, '', window.location.pathname);
@@ -389,7 +396,7 @@ async function initializeApp() {
   if (error) { renderAuth('sign-in', error.message); return; }
   if (sessionData.session && (authLinkType === 'invite' || authLinkType === 'recovery')) { renderSetPassword(sessionData.session, authLinkType); return; }
   if (sessionData.session) await openAuthenticatedApp(sessionData.session);
-  else renderAuth('sign-in', deleteAccountRequested ? t('Sign in to delete your TiruFix account.') : '');
+  else renderAuth('sign-in', deleteAccountRequested ? t('Sign in to delete your TiruFix account.') : renewRequested ? t('Sign in to renew your TiruFix plan.') : '');
 }
 function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
 // Whole rupees unless the amount has paise. Printed documents always show paise (see rupees).
