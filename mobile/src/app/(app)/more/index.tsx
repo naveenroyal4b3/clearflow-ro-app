@@ -31,6 +31,7 @@ const items: Item[] = [
   { href: '/more/catalog-photos', label: 'Catalogue photos', note: 'Real photos shown to every business', icon: 'camera-outline', adminOnly: true },
   { href: '/more/businesses', label: 'Businesses', note: 'Who signed up, plans and how much each one uses', icon: 'stats-chart-outline', adminOnly: true },
   { href: '/more/partners', label: 'Partners', note: 'Businesses each partner brought in, and commission due', icon: 'people-outline', adminOnly: true },
+  { href: '/more/announcements', label: 'Announcements', note: 'Send a push notification to every business or one', icon: 'megaphone-outline', adminOnly: true },
   { href: '/more/app-feedback-inbox', label: 'App feedback', note: 'Suggestions and problems from every business', icon: 'mail-unread-outline', adminOnly: true }
 ];
 

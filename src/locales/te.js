@@ -1204,4 +1204,5 @@ export default {
   "Only the business owner can see projects.": "ప్రాజెక్టులు వ్యాపార యజమాని మాత్రమే చూడగలరు.",
   "Choose the site.": "సైట్ ఎంచుకోండి.",
   "Bill this stage": "ఈ దశకు బిల్ చేయండి",
+  "Alerts": "హెచ్చరికలు",
 };

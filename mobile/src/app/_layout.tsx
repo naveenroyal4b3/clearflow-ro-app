@@ -5,10 +5,12 @@ import { colors } from '@/components/ui';
 import { useInAppUpdates } from '@/lib/inAppUpdates';
 import { usePhonePortrait } from '@/lib/orientation';
 import { LanguageProvider, t } from '@/lib/i18n';
+import { usePushNotifications } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
 
 function Navigator() {
-  const { status } = useSession();
+  const { status, session } = useSession();
+  usePushNotifications(status === 'ready', session?.user.id);
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Screen name="index" />

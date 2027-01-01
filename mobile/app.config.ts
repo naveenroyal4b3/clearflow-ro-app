@@ -43,6 +43,9 @@ const config: ExpoConfig = {
     './plugins/optional-camera',
     // The app name in every language, so Google Play's machine translations of the old name aren't used.
     './plugins/app-name-every-language',
+    // Push notifications: jobs assigned, payments, plan ending, services due, TiruFix announcements.
+    './plugins/google-services',
+    ['expo-notifications', { icon: './assets/android-icon-foreground.png', color: '#197c70', defaultChannel: 'default' }],
     // Release builds: R8 removes unused code and resources, so the app is smaller and faster.
     // The keep rules cover code that native libraries reach only through JNI or reflection.
     ['expo-build-properties', {

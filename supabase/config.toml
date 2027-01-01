@@ -16,3 +16,7 @@ verify_jwt = false
 [functions.razorpay-webhook]
 # Razorpay sends no Supabase JWT; the function verifies Razorpay's X-Razorpay-Signature instead.
 verify_jwt = false
+
+[functions.send-push]
+# Only the database calls it, with the shared push_secret from Vault; the function checks that itself.
+verify_jwt = false

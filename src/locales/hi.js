@@ -1204,4 +1204,5 @@ export default {
   "Only the business owner can see projects.": "प्रोजेक्ट सिर्फ़ बिज़नेस मालिक देख सकते हैं।",
   "Choose the site.": "साइट चुनें।",
   "Bill this stage": "इस स्टेज का बिल बनाएं",
+  "Alerts": "अलर्ट",
 };
