@@ -86,11 +86,18 @@ export type WorkspaceData = {
   // Water can deliveries and jar deposits (packaged drinking water businesses).
   deliveries?: Delivery[];
   deposits?: Deposit[];
+  // Labour: workers, attendance and payments to workers (contractors).
+  workers?: Worker[];
+  attendance?: Attendance[];
+  workerPayments?: WorkerPayment[];
   feedback: Feedback[];
   accounts: Account[];
 };
 
 export type Delivery = { id: string; customerId: string; productId: string; date: string; qty: number; empties: number; note: string; documentId: string };
+export type Worker = { id: string; name: string; phone: string; skill: string; dailyWage: number; active: boolean };
+export type Attendance = { id: string; workerId: string; date: string; status: string; wage: number; customerId: string; note: string };
+export type WorkerPayment = { id: string; workerId: string; date: string; amount: number; kind: string; method: string; note: string };
 export type Deposit = { id: string; customerId: string; date: string; jars: number; amount: number; method: string; note: string };
 export const emptyData: WorkspaceData = { customers: [], products: [], jobs: [], documents: [], feedback: [], accounts: [], amc: [], suppliers: [], purchases: [] };
 // English labels; show them with t(roleLabels[role]).

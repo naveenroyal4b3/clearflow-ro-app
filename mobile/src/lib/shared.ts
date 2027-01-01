@@ -4,7 +4,7 @@
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem } from './catalog';
-import type { AmcContract, Customer, Delivery, Deposit, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
+import type { AmcContract, Attendance, Customer, Delivery, Deposit, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
 type TaxRow<T> = T & { discount: number; taxable: number; rate: number; cgst: number; sgst: number; igst: number; total: number };
@@ -22,7 +22,7 @@ type GstModule = {
   validUpi: (value: string) => string;
 };
 
-type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits';
+type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments';
 type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
@@ -63,6 +63,18 @@ type DeliveriesModule = {
   depositHeld: (deposits: Deposit[], customerId: string) => { amount: number; jars: number };
   regularCustomers: <T extends { id: string; name: string }>(deliveries: Delivery[], customers: T[], date: string) => T[];
   monthlyBills: (deliveries: Delivery[], products: { id: string; customer?: number; gst: number }[], month: string, gstEnabled: boolean) => { customerId: string; lines: { productId: string; qty: number; price: number; gst: number }[]; cans: number; days: number; total: number; deliveryIds: string[] }[];
+};
+type PaySheetRow = { workerId: string; name: string; days: number; earned: number; advances: number; paid: number; balance: number };
+type LabourModule = {
+  attendanceStatuses: string[];
+  workerPaymentKinds: string[];
+  labourTrades: string[];
+  dayValue: (status: string) => number;
+  weekStart: (date: string) => string;
+  addDays: (date: string, days: number) => string;
+  workerBalance: (workerId: string, attendance: Attendance[], payments: WorkerPayment[], upTo?: string) => { earned: number; paid: number; due: number };
+  paySheet: (workers: Worker[], attendance: Attendance[], payments: WorkerPayment[], from: string, to: string) => PaySheetRow[];
+  paySheetText: (rows: PaySheetRow[], text: { title: string; line: (row: PaySheetRow) => string; total: string }) => string;
 };
 type TradesModule = {
   trades: [string, string][];
@@ -110,6 +122,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
+  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments', id: string) => Promise<void>;
   loadReferrals: (client: SupabaseClient) => Promise<{ signed_up: number; paying: number; months_given: number; is_partner: boolean } | null>;
   createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
@@ -179,6 +192,9 @@ export const { trades, tradeKeys, tradesOf, catalogFor, jobTypesFor, sampleTrade
 const deliveriesModule: DeliveriesModule = require('../../../src/deliveries.js');
 export const { jarsHeld, depositHeld, regularCustomers, monthlyBills } = deliveriesModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const labourModule: LabourModule = require('../../../src/labour.js');
+export const { attendanceStatuses, workerPaymentKinds, labourTrades, dayValue, weekStart, addDays, workerBalance, paySheet, paySheetText } = labourModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
 
@@ -186,5 +202,5 @@ export const { gstStates, stateLabel, stateFromGstin, taxBreakup, amountInWords,
 export const {
   loadWorkspace, saveWorkspaceRecords, createSalesDocument, setSalesDocumentStatus, setFeedbackStatus,
   signedInElsewhere, inviteMember, deleteAccount, updateOrganization, setBusinessTypes, walkInCustomerId, ensureWalkInCustomer, deleteDelivery, billDeliveries, loadAuditLog,
-  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals
+  uploadProductImage, removeProductImages, productImageUrls, loadCatalogPhotos, sendAppFeedback, loadAppFeedback, loadBusinesses, loadPartnerSales, createPurchaseBill, deletePurchaseBill, isSample, addSampleData, removeSampleData, sampleTrades, removeAppFeedback, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, applyReferral, appLinks, supportLink, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals, deleteLabourRecord
 } = data;
