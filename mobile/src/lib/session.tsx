@@ -6,6 +6,7 @@ import { cachedWorkspace, cacheWorkspace, clearCachedWorkspace } from './cache';
 import { reportError } from './errors';
 import { errorMessage } from './format';
 import { t } from './i18n';
+import { forgetPushToken } from './push';
 import { loadWorkspace, signedInElsewhere } from './shared';
 import { supabase } from './supabase';
 import { emptyData, type Organization, type Profile, type WorkspaceData } from './types';
@@ -134,6 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     reload: async () => { if (sessionRef.current) await openWorkspace(sessionRef.current); },
     signOut: async () => {
+      await forgetPushToken();
       const { error } = await supabase.auth.signOut();
       // Without signal the server sign-out fails; still forget this device's session.
       if (error) await supabase.auth.signOut({ scope: 'local' });

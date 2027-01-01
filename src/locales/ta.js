@@ -1204,4 +1204,5 @@ export default {
   "Only the business owner can see projects.": "திட்டங்களை வணிக உரிமையாளர் மட்டுமே பார்க்க முடியும்.",
   "Choose the site.": "தளத்தைத் தேர்வு செய்யவும்.",
   "Bill this stage": "இந்தக் கட்டத்தை பில் செய்",
+  "Alerts": "அறிவிப்புகள்",
 };

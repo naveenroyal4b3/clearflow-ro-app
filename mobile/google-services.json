@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "617822996977",
+    "project_id": "tirufix-d5850",
+    "storage_bucket": "tirufix-d5850.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:617822996977:android:e6871fcfcdd0c9223adc50",
+        "android_client_info": {
+          "package_name": "com.naveenroyal4b3.clearflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOQK_F4gahuB6COj-HoikoNuvnFloO358"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -126,3 +126,21 @@ One-time setup, all in the same Google Cloud project (Clearflow RO):
    and secret, and keep "Skip nonce checks" off.
 5. **GitHub → Settings → Secrets and variables → Actions → Variables:** add
    `VITE_GOOGLE_WEB_CLIENT_ID` with the Web client ID. It is public, so a variable, not a secret.
+
+## Push notifications
+
+The Android app gets push notifications through Firebase Cloud Messaging: jobs assigned to a
+technician, payments recorded by staff, plan ending (3 days and 1 day before), customers due for
+service today, and announcements from the TiruFix team (More > Announcements, platform admins only).
+
+1. Create a Firebase project and add an Android app with the package `com.naveenroyal4b3.clearflow`.
+   Save its `google-services.json` as `mobile/google-services.json` (the app builds without it, but
+   gets no pushes).
+2. In Firebase **Project settings → Service accounts**, generate a new private key (a JSON file).
+   Never commit it.
+3. Run `supabase/upgrades/2027-01-04-push-notifications.sql` in the SQL Editor. It creates the shared
+   `push_secret` in Vault and the daily 10:05 IST job.
+4. In **Edge Functions → Secrets**, add `FCM_SERVICE_ACCOUNT` with the whole JSON key as its value.
+5. Deploy `supabase/functions/send-push/index.ts` as the function `send-push` with JWT verification
+   off (`npx supabase functions deploy send-push`, or **Edge Functions → Deploy a new function → Via
+   editor** and turn off **Verify JWT**).
