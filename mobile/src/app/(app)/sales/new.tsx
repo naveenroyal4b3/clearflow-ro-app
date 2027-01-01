@@ -9,11 +9,11 @@ import { Button, Card, CardTitle, colors, Field, Notice, Screen, Select, styles 
 import { errorMessage, money, today } from '@/lib/format';
 import { msg, t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { createSalesDocument, ensureWalkInCustomer, taxBreakup, walkInCustomerId } from '@/lib/shared';
+import { boqSections, createSalesDocument, ensureWalkInCustomer, labourTrades, taxBreakup, walkInCustomerId } from '@/lib/shared';
 import { supabase } from '@/lib/supabase';
 import type { SalesDocument } from '@/lib/types';
 
-type Line = { productId: string; qty: string; price: string; discount: string };
+type Line = { productId: string; qty: string; price: string; discount: string; section: string };
 const types = [msg('Quotation'), msg('Invoice')] as const;
 
 function plusDays(date: string, days: number) {
@@ -26,12 +26,19 @@ export default function NewDocument() {
   const { data, organization, profile, reload } = useSession();
   const readOnly = useReadOnlyReason();
   const product = (id: string) => data.products.find(item => item.id === id);
-  const newLine = (): Line => ({ productId: '', qty: '1', price: '', discount: '0' });
+  const newLine = (): Line => ({ productId: '', qty: '1', price: '', discount: '0', section: '' });
   // from=<quotation id>: an invoice with the quotation's customer, items, prices and GST choice.
   const { from } = useLocalSearchParams<{ from?: string }>();
   const quotation = data.documents.find(item => item.id === from);
   const quoted = (quotation?.items || []).filter(item => product(item.productId))
-    .map(item => ({ productId: item.productId, qty: String(item.qty), price: String(item.price), discount: String(item.discount || 0) }));
+    .map(item => ({ productId: item.productId, qty: String(item.qty), price: String(item.price), discount: String(item.discount || 0), section: item.section || '' }));
+  // A bill of quantities (contractors): lines grouped into sections. From a quotation in sections,
+  // an invoice can bill some sections now (one stage) and the rest later.
+  const quotedSections = [...new Set(quoted.map(line => line.section).filter(Boolean))];
+  const [boq, setBoq] = useState(quotedSections.length > 0);
+  const [billing, setBilling] = useState<string[]>(quotedSections);
+  const offerBoq = quotedSections.length > 0 || (organization?.business_types || []).some(type => labourTrades.includes(type));
+  const quotedFor = (sections: string[]) => quoted.filter(line => !line.section || sections.includes(line.section));
   const [type, setType] = useState<SalesDocument['type']>(quotation ? 'Invoice' : 'Quotation');
   const [customerId, setCustomerId] = useState(quotation?.customerId || '');
   const [date, setDate] = useState(today());
@@ -39,10 +46,16 @@ export default function NewDocument() {
   // Only a GST-registered business may charge GST.
   const [gst, setGst] = useState(Boolean(organization?.gstin) && (quotation ? quotation.gst : true));
   const [lines, setLines] = useState<Line[]>(quoted.length ? quoted : [newLine()]);
+  const toggleBilling = (section: string) => {
+    const next = billing.includes(section) ? billing.filter(item => item !== section) : [...billing, section];
+    setBilling(next);
+    const chosen = quotedFor(next);
+    setLines(chosen.length ? chosen : [newLine()]);
+  };
   const [error, setError] = useState('');
 
   const update = (index: number, change: Partial<Line>) => setLines(current => current.map((line, i) => i === index ? { ...line, ...change } : line));
-  const parsed = lines.map(line => ({ productId: line.productId, qty: Number(line.qty), price: Number(line.price), discount: Number(line.discount) || 0, gst: product(line.productId)?.gst ?? 0 }));
+  const parsed = lines.map(line => ({ productId: line.productId, qty: Number(line.qty), price: Number(line.price), discount: Number(line.discount) || 0, gst: product(line.productId)?.gst ?? 0, section: boq ? line.section.trim() : '' }));
   // An item with no product yet is not an error to show; saving just waits for it.
   const unpicked = parsed.some(line => !line.productId);
   const lineError = parsed.some(line => line.productId && (!(line.qty > 0) || !(line.price >= 0)))
@@ -81,6 +94,26 @@ export default function NewDocument() {
       <DateField label={t('Document date')} value={date} onChange={setDate} />
       <DateField label={type === 'Quotation' ? t('Valid until') : t('Due date')} value={due} onChange={setDue} optional />
 
+      {offerBoq ? (
+        <Card>
+          <View style={local.row}>
+            <View style={ui.flex}><CardTitle title={t('Group items into sections (BOQ)')} note={t('Each section gets its own subtotal on the PDF.')} /></View>
+            <Switch value={boq} onValueChange={setBoq} trackColor={{ true: colors.teal, false: colors.line }} accessibilityLabel={t('Group items into sections (BOQ)')} />
+          </View>
+          {quotedSections.length && type === 'Invoice' ? (
+            <View style={{ gap: 6 }}>
+              <Text style={ui.label}>{t('Sections to bill now')}</Text>
+              {quotedSections.map(section => (
+                <View key={section} style={local.row}>
+                  <Text style={[ui.hint, ui.flex]}>{section}</Text>
+                  <Switch value={billing.includes(section)} onValueChange={() => toggleBilling(section)} trackColor={{ true: colors.teal, false: colors.line }} accessibilityLabel={section} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+
       {lines.map((line, index) => (
         <Card key={index}>
           <View style={local.row}>
@@ -91,6 +124,7 @@ export default function NewDocument() {
               </Pressable>
             ) : null}
           </View>
+          {boq ? <Field label={t('Section')} value={line.section} onChangeText={section => update(index, { section })} placeholder={`${t('e.g. Foundation')} · ${boqSections.slice(1, 4).join(', ')}`} maxLength={80} /> : null}
           <Select label={t('Product')} value={line.productId} options={data.products.map(item => ({ value: item.id, label: `${item.name} · ${money(item.customer ?? 0)}` }))} onChange={productId => update(index, { productId, price: String(product(productId)?.customer ?? 0) })} placeholder={t('Choose product')} />
           <View style={local.row}>
             <View style={ui.flex}><Field label={t('Qty')} value={line.qty} onChangeText={qty => update(index, { qty })} keyboardType="decimal-pad" /></View>
@@ -99,7 +133,7 @@ export default function NewDocument() {
           </View>
         </Card>
       ))}
-      <Button label={t('Add another item')} variant="secondary" onPress={() => setLines(current => [...current, newLine()])} />
+      <Button label={t('Add another item')} variant="secondary" onPress={() => setLines(current => [...current, { ...newLine(), section: current[current.length - 1]?.section || '' }])} />
 
       <Card>
         <View style={local.row}>

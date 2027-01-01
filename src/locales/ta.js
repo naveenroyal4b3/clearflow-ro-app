@@ -1151,4 +1151,9 @@ export default {
   "WhatsApp is not installed": "WhatsApp நிறுவப்படவில்லை",
   "{days} days · earned {earned} · advances {advances} · paid {paid}": "{days} நாட்கள் · சம்பாதித்தது {earned} · முன்பணம் {advances} · கொடுத்தது {paid}",
   "{wage} a day": "நாளுக்கு {wage}",
+  "Section": "பிரிவு",
+  "e.g. Foundation": "எ.கா. அடித்தளம்",
+  "Group items into sections (BOQ)": "பொருட்களைப் பிரிவுகளாகப் பிரி (BOQ)",
+  "Sections to bill now": "இப்போது பில் செய்ய வேண்டிய பிரிவுகள்",
+  "Each section gets its own subtotal on the PDF.": "PDF இல் ஒவ்வொரு பிரிவுக்கும் தனி உட்கூட்டுத்தொகை இருக்கும்.",
 };

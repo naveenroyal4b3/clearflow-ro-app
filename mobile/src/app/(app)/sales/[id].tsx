@@ -95,7 +95,7 @@ export default function DocumentView() {
               <Text style={[local.item, ui.flex]}>{row.name}</Text>
               <Text style={local.money}>{rupees(row.total)}</Text>
             </View>
-            <Text style={ui.hint}>{`${row.qty} ${row.unit || 'Nos'} × ${rupees(row.price)}${row.discount ? ` − ${rupees(row.discount)}` : ''}${doc.gst ? ` · GST ${row.rate}%` : ''}${row.hsn ? ` · ${/^99/.test(row.hsn) ? 'SAC' : 'HSN'} ${row.hsn}` : ''}`}</Text>
+            <Text style={ui.hint}>{`${row.section ? `${row.section} · ` : ''}${row.qty} ${row.unit || 'Nos'} × ${rupees(row.price)}${row.discount ? ` − ${rupees(row.discount)}` : ''}${doc.gst ? ` · GST ${row.rate}%` : ''}${row.hsn ? ` · ${/^99/.test(row.hsn) ? 'SAC' : 'HSN'} ${row.hsn}` : ''}`}</Text>
           </View>
         ))}
         <Divider />

@@ -436,3 +436,9 @@ td strong { color: #364640; font-size: 10px; font-weight: 700; }
 .report-list.plain { list-style: none; padding-left: 0; }
 .gstr1-buttons { display: grid; gap: 6px; margin-top: 8px; }
 .labour-note { padding: 0 16px 16px; }
+/* Bill of quantities: a section field before each line, only when the document is in sections. */
+.sale-section-field { display: none; }
+#line-items.boq .line-item { grid-template-columns: 110px minmax(0, 1fr) 70px 95px 80px 28px; }
+#line-items.boq .sale-section-field { display: grid; }
+.bill-sections { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+@media (max-width: 640px) { #line-items.boq .line-item { grid-template-columns: minmax(0, 1fr) 44px 66px 58px 25px; } #line-items.boq .sale-section-field { grid-column: 1 / -1; } }

@@ -1151,4 +1151,9 @@ export default {
   "WhatsApp is not installed": "WhatsApp ఇన్‌స్టాల్ కాలేదు",
   "{days} days · earned {earned} · advances {advances} · paid {paid}": "{days} రోజులు · సంపాదన {earned} · అడ్వాన్స్ {advances} · ఇచ్చింది {paid}",
   "{wage} a day": "రోజుకు {wage}",
+  "Section": "విభాగం",
+  "e.g. Foundation": "ఉదా. పునాది",
+  "Group items into sections (BOQ)": "సరుకును విభాగాలుగా విభజించండి (BOQ)",
+  "Sections to bill now": "ఇప్పుడు బిల్ చేయాల్సిన విభాగాలు",
+  "Each section gets its own subtotal on the PDF.": "PDF లో ప్రతి విభాగానికి దాని ఉప మొత్తం ఉంటుంది.",
 };

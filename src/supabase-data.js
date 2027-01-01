@@ -61,7 +61,9 @@ export async function loadWorkspace(client, profile) {
       gst: Number(item.gst_rate),
       hsn: item.hsn_code || '',
       unit: item.unit || 'Nos',
-      discount: Number(item.discount) || 0
+      discount: Number(item.discount) || 0,
+      // The BOQ section the line is in (Foundation, Plastering…), or ''.
+      section: item.section || ''
     });
   }
 
@@ -358,7 +360,8 @@ export async function createSalesDocument(client, document) {
     product_id: item.productId,
     quantity: item.qty,
     unit_price: item.price,
-    discount: item.discount || 0
+    discount: item.discount || 0,
+    section: item.section || ''
   }));
   const { data, error } = await client.rpc('create_sales_document', {
     p_document_type: document.type,

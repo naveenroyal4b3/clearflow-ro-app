@@ -11,7 +11,7 @@ import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, f
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
 import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
-import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
+import { boqSections, documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
 import { version as appVersion } from '../package.json';
 import './styles.css';
@@ -872,7 +872,7 @@ function openPurchaseForm() {
   if (!data.products.length) { toast(t('A purchase bill adds stock to your products.')); return; }
   const suppliers = data.suppliers || [];
   const productOptions = `<option value="">${t('Choose product')}</option>${data.products.map(item => `<option value="${esc(item.id)}">${esc(item.name)} · ${esc(t('{count} in stock', { count: item.stock ?? 0 }))}</option>`).join('')}`;
-  const lineItem = `<div class="field"><label>${t('Product')}</label><select class="buy-product" required>${productOptions}</select></div><div class="field"><label>${t('Qty')}</label><input class="buy-qty" type="number" min="0.01" step="any" value="1" required></div><div class="field"><label>${t('Rate ₹ (before GST)')}</label><input class="buy-rate" type="number" min="0" step="0.01" required></div><div class="field"><label>${t('GST %')}</label><input class="buy-gst" type="number" min="0" max="100" step="0.01" value="18"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
+  const lineItem = `<div class="field sale-section-field"><label>${t('Section')}</label><input name="section" class="sale-section" list="boq-sections" maxlength="80" placeholder="${esc(t('e.g. Foundation'))}"></div><div class="field"><label>${t('Product')}</label><select class="buy-product" required>${productOptions}</select></div><div class="field"><label>${t('Qty')}</label><input class="buy-qty" type="number" min="0.01" step="any" value="1" required></div><div class="field"><label>${t('Rate ₹ (before GST)')}</label><input class="buy-rate" type="number" min="0" step="0.01" required></div><div class="field"><label>${t('GST %')}</label><input class="buy-gst" type="number" min="0" max="100" step="0.01" value="18"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
   showModal(t('New purchase bill'), t('Bills from suppliers; stock goes up by itself'), `<div class="form-grid"><div class="field full"><label for="supplierId">${t('Supplier *')}</label><select id="supplierId" name="supplierId" required>${suppliers.length ? `<option value="">${t('Choose supplier')}</option>` : ''}${suppliers.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}<option value="__new__" ${suppliers.length ? '' : 'selected'}>${t('+ New supplier')}</option></select></div><div class="field" data-new-supplier><label for="supplierName">${t('Supplier name *')}</label><input id="supplierName" name="supplierName" maxlength="160"></div><div class="field" data-new-supplier><label for="supplierPhone">${t('Phone')}</label><input id="supplierPhone" name="supplierPhone" type="tel" maxlength="18"></div><div class="field" data-new-supplier><label for="supplierGstin">${t('Supplier GSTIN')}</label><input id="supplierGstin" name="supplierGstin" maxlength="15"></div><div class="field" data-new-supplier><label for="supplierState">${t('State')}</label><select id="supplierState" name="supplierState">${stateOptions('')}</select></div><div class="field"><label for="billNumber">${t('Supplier bill number')}</label><input id="billNumber" name="billNumber" maxlength="40"></div><div class="field"><label for="billDate">${t('Bill date')}</label><input id="billDate" name="billDate" type="date" required max="${isoToday()}" value="${isoToday()}"></div><div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item buy-line">${lineItem}</div></div><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add another item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" checked> ${t('GST on this bill')}</label><small>${t('Turn off if the supplier did not charge GST.')}</small></div><div class="field full"><div class="invoice-total" id="buy-total"></div></div></div>`, t('Save and add to stock'), async (values, form) => {
     const items = [...form.querySelectorAll('.buy-line')].map(row => ({ productId: row.querySelector('.buy-product').value, qty: Number(row.querySelector('.buy-qty').value), rate: Number(row.querySelector('.buy-rate').value), gst: Number(row.querySelector('.buy-gst').value) || 0 }));
     if (items.some(item => !item.productId || !(item.qty > 0) || item.rate < 0)) throw new Error(t('Check item quantities and prices'));
@@ -1573,15 +1573,21 @@ function openSaleForm(type = 'Quotation', from = null) {
   if (planBlocked()) return;
   if (!data.products.length) { toast(t('Add a product before creating a document')); return; }
   const options = data.products.map(item => `<option value="${esc(item.id)}" data-price="${price(item)}">${esc(item.name)} · ${money(price(item))}</option>`).join('');
-  const lineItem = `<div class="field"><label>${t('Product')}</label><select name="productId" class="sale-product">${options}</select></div><div class="field"><label>${t('Qty')}</label><input name="qty" class="sale-qty" type="number" min="0.01" step="any" value="1" required></div><div class="field"><label>${t('Unit price ₹')}</label><input name="price" class="sale-price" type="number" min="0" value="${price(data.products[0])}" required></div><div class="field"><label>${t('Discount ₹')}</label><input name="discount" class="sale-discount" type="number" min="0" step="0.01" value="0"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
+  const lineItem = `<div class="field sale-section-field"><label>${t('Section')}</label><input name="section" class="sale-section" list="boq-sections" maxlength="80" placeholder="${esc(t('e.g. Foundation'))}"></div><div class="field"><label>${t('Product')}</label><select name="productId" class="sale-product">${options}</select></div><div class="field"><label>${t('Qty')}</label><input name="qty" class="sale-qty" type="number" min="0.01" step="any" value="1" required></div><div class="field"><label>${t('Unit price ₹')}</label><input name="price" class="sale-price" type="number" min="0" value="${price(data.products[0])}" required></div><div class="field"><label>${t('Discount ₹')}</label><input name="discount" class="sale-discount" type="number" min="0" step="0.01" value="0"></div><button class="row-action remove-line" type="button" aria-label="${esc(t('Remove line'))}">${icons.close}</button>`;
+  // A bill of quantities (contractors): lines grouped into sections with subtotals. From a quotation
+  // in sections, an invoice can bill some sections now (one stage) and the rest later.
+  const fromSections = from ? [...new Set(from.items.map(item => item.section || '').filter(Boolean))] : [];
+  const boqChoice = isLabourBusiness() || fromSections.length ? `<div class="field full"><label class="price-toggle"><input type="checkbox" id="boq-check" ${fromSections.length ? 'checked' : ''}> ${t('Group items into sections (BOQ)')}</label>${fromSections.length && type === 'Invoice' ? `<div class="bill-sections"><small>${t('Sections to bill now')}</small>${fromSections.map(name => `<label class="trade-check"><input type="checkbox" name="bill-section" value="${esc(name)}" checked> <span>${esc(name)}</span></label>`).join('')}</div>` : ''}</div>` : '';
   // Only a GST-registered business may charge GST on an invoice.
   const gstHint = organization?.gstin ? '' : `<small>${t('Add your GSTIN in Accounts → Business details to charge GST on invoices.')}</small>`;
-  showModal(type === 'Invoice' ? t('New invoice') : t('New quotation'), t('Choose a customer, products and GST treatment'), `<div class="form-grid"><div class="field"><label for="docType">${t('Document type')}</label><select id="docType" name="docType"><option value="Quotation" ${type === 'Quotation' ? 'selected' : ''}>${t('Quotation')}</option><option value="Invoice" ${type === 'Invoice' ? 'selected' : ''}>${t('Invoice')}</option></select></div><div class="field"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${data.customers.some(item => item.id === walkInCustomerId) ? '' : `<option value="${walkInCustomerId}">${t('Walk-in customer')}</option>`}${customerOptions()}</select></div><div class="field"><label for="date">${t('Document date')}</label><input id="date" name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="due">${t('Valid until / due date')}</label><input id="due" name="due" type="date" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"></div><div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item">${lineItem}</div></div><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add line item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" ${organization?.gstin ? 'checked' : ''}> ${t('Apply GST at each product’s rate')}</label>${gstHint}</div><div class="field full"><div class="invoice-total" id="sale-total"></div></div></div>`, t('Save document'), async (values, form) => {
+  showModal(type === 'Invoice' ? t('New invoice') : t('New quotation'), t('Choose a customer, products and GST treatment'), `<div class="form-grid"><div class="field"><label for="docType">${t('Document type')}</label><select id="docType" name="docType"><option value="Quotation" ${type === 'Quotation' ? 'selected' : ''}>${t('Quotation')}</option><option value="Invoice" ${type === 'Invoice' ? 'selected' : ''}>${t('Invoice')}</option></select></div><div class="field"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${data.customers.some(item => item.id === walkInCustomerId) ? '' : `<option value="${walkInCustomerId}">${t('Walk-in customer')}</option>`}${customerOptions()}</select></div><div class="field"><label for="date">${t('Document date')}</label><input id="date" name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="due">${t('Valid until / due date')}</label><input id="due" name="due" type="date" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"></div>${boqChoice}<div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item">${lineItem}</div></div><datalist id="boq-sections">${boqSections.map(name => `<option value="${esc(name)}">`).join('')}</datalist><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add line item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" ${organization?.gstin ? 'checked' : ''}> ${t('Apply GST at each product’s rate')}</label>${gstHint}</div><div class="field full"><div class="invoice-total" id="sale-total"></div></div></div>`, t('Save document'), async (values, form) => {
     const ids = form.querySelectorAll('.sale-product');
     const quantities = form.querySelectorAll('.sale-qty');
     const prices = form.querySelectorAll('.sale-price');
     const discounts = form.querySelectorAll('.sale-discount');
-    const items = [...ids].map((select, index) => ({ productId: select.value, qty: Number(quantities[index].value), price: Number(prices[index].value), discount: Number(discounts[index].value) || 0 }));
+    const sections = form.querySelectorAll('.sale-section');
+    const boq = Boolean(form.querySelector('#boq-check')?.checked);
+    const items = [...ids].map((select, index) => ({ productId: select.value, qty: Number(quantities[index].value), price: Number(prices[index].value), discount: Number(discounts[index].value) || 0, section: boq ? sections[index].value.trim() : '' }));
     if (items.some(item => !(item.qty > 0) || item.price < 0)) { toast(t('Check item quantities and prices')); return; }
     if (items.some(item => item.discount < 0 || item.discount > item.qty * item.price)) { toast(t('A discount cannot be more than the line amount')); return; }
     if (values.get('customerId') === walkInCustomerId) await ensureWalkInCustomer(supabaseClient, profile, data.customers);
@@ -1612,19 +1618,33 @@ function openSaleForm(type = 'Quotation', from = null) {
   modal.querySelector('#docType').addEventListener('change', event => { modal.querySelector('.modal-head h2').textContent = event.target.value === 'Invoice' ? t('New invoice') : t('New quotation'); });
   modal.querySelector('#gst-check').addEventListener('change', updateTotal);
   modal.querySelector('#add-line').addEventListener('click', () => { const row = document.createElement('div'); row.className = 'line-item'; row.innerHTML = lineItem; modal.querySelector('#line-items').append(row); bindRow(row); updateTotal(); });
+  const boqCheck = modal.querySelector('#boq-check');
+  const showSections = () => modal.querySelector('#line-items').classList.toggle('boq', Boolean(boqCheck?.checked));
+  boqCheck?.addEventListener('change', showSections);
+  showSections();
   if (from) {
-    // The quotation's customer, GST choice and items, at the quoted prices and discounts.
-    const items = from.items.filter(item => data.products.some(productItem => productItem.id === item.productId));
+    // The quotation's customer, GST choice and items, at the quoted prices and discounts; for a BOQ,
+    // only the lines of the sections chosen to bill now.
+    const fill = () => {
+      const chosen = new Set([...modal.querySelectorAll('[name="bill-section"]:checked')].map(input => input.value));
+      const billAll = !modal.querySelector('[name="bill-section"]');
+      const items = from.items.filter(item => data.products.some(productItem => productItem.id === item.productId) && (billAll || !item.section || chosen.has(item.section)));
+      modal.querySelectorAll('.line-item').forEach((row, index) => { if (index) row.remove(); });
+      items.forEach((item, index) => {
+        if (index) modal.querySelector('#add-line').click();
+        const row = modal.querySelectorAll('.line-item')[index];
+        row.querySelector('.sale-product').value = item.productId;
+        row.querySelector('.sale-qty').value = String(item.qty);
+        row.querySelector('.sale-price').value = String(item.price);
+        row.querySelector('.sale-discount').value = String(item.discount || 0);
+        row.querySelector('.sale-section').value = item.section || '';
+      });
+      updateTotal();
+    };
     modal.querySelector('#customerId').value = from.customerId;
     modal.querySelector('#gst-check').checked = Boolean(from.gst && organization?.gstin);
-    items.forEach((item, index) => {
-      if (index) modal.querySelector('#add-line').click();
-      const row = modal.querySelectorAll('.line-item')[index];
-      row.querySelector('.sale-product').value = item.productId;
-      row.querySelector('.sale-qty').value = String(item.qty);
-      row.querySelector('.sale-price').value = String(item.price);
-      row.querySelector('.sale-discount').value = String(item.discount || 0);
-    });
+    modal.querySelectorAll('[name="bill-section"]').forEach(input => input.addEventListener('change', fill));
+    fill();
     modal.querySelector('.modal-head p').textContent = t('From quotation {id}', { id: from.id });
   }
   updateTotal();
