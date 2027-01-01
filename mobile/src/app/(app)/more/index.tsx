@@ -17,6 +17,7 @@ const items: Item[] = [
   { href: '/more/business', label: msg('Business details'), note: msg('Printed as the seller on invoices'), icon: 'business-outline', ownerOnly: true },
   { href: '/more/report', label: msg('Business report'), note: msg('Sales, collections and best sellers by month'), icon: 'bar-chart-outline', ownerOnly: true },
   { href: '/more/deliveries', label: msg('Deliveries'), note: msg('Water cans each day, empties, monthly bills and deposits'), icon: 'car-outline', ownerOnly: true, waterOnly: true },
+  { href: '/more/projects', label: msg('Projects'), note: msg('Each site’s stages, dates and stage payments'), icon: 'git-commit-outline', ownerOnly: true, labourOnly: true },
   { href: '/more/labour', label: msg('Labour'), note: msg('Site workers: daily attendance, advances and the weekly pay sheet'), icon: 'hammer-outline', ownerOnly: true, labourOnly: true },
   { href: '/more/amc', label: msg('AMC contracts'), note: msg('Yearly maintenance contracts and renewals'), icon: 'shield-checkmark-outline', ownerOnly: true },
   { href: '/more/purchases', label: msg('Purchases'), note: msg('Bills from suppliers; stock goes up by itself'), icon: 'cart-outline', ownerOnly: true },

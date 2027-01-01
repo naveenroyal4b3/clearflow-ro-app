@@ -1,0 +1,58 @@
+App name (30 max):
+TiruFix: GST Billing & Service
+
+Short description (80 max):
+GST bills, service jobs & stock for appliance, paint, electrical & more
+
+Full description (4000 max):
+TiruFix is the simple business app for dealers who sell, install and service: home appliances, RO, AC, paints, electrical, plumbing, CCTV, solar, interiors, exteriors, construction, packaged drinking water and general stores. Make GST bills, manage service jobs and keep your stock in one place, on your phone or computer.
+
+WHO IT IS FOR
+• Home appliance dealers and service centres: air conditioners, refrigerators, washing machines, TVs, microwaves, geysers, chimneys, coolers, fans, mixers, water purifiers, inverters and more
+• Service technicians for any home appliance
+• Paint shops that supply and apply, electricians, plumbers, CCTV and solar installers
+• Interior designers, carpenters, modular kitchen and false ceiling makers, glass, aluminium and fabrication shops, builders and civil contractors
+• Shops that sell spare parts to technicians and other shops
+
+GST BILLS AND QUOTATIONS
+• Create GST invoices and quotations in seconds
+• Automatic CGST + SGST or IGST by customer state
+• Share bills as PDF on WhatsApp or print them
+• UPI QR code on every unpaid bill: customers scan and pay with any UPI app
+• Take an advance and part payments; see what is still due on each bill
+• Bill labour and services too: painting per sq ft, wiring per point, site visits
+• See unpaid invoices and send a WhatsApp payment reminder in one tap
+
+SERVICE JOBS AND REMINDERS
+• Schedule installations, repairs, gas refills, servicing and filter changes
+• Assign jobs to your technicians; they update status from their own phone
+• Set a regular service for each customer (every 3, 6 or 12 months)
+• See who is due this week on the home screen and WhatsApp them in one tap
+
+READY-MADE PRODUCT CATALOGUE
+• 700+ ready items: appliances and spare parts, paints, wires and switches, pipes and taps, CCTV, solar, plywood and tiles, windows and roofing, cement, steel and sand, packaged water, groceries and common services
+• Browse by appliance type: AC, refrigerator, washing machine, TV, kitchen, water purifier and more
+• HSN code and GST rate filled in for you
+• Add your own products with photos and get low-stock alerts
+
+THREE PRICE LISTS
+• Separate prices for customers, technicians and shops
+• Each person only sees the prices meant for them
+
+BUSINESS REPORT
+• Monthly sales, money collected, GST and the change from last month
+• Your best-selling products and biggest customers
+
+CUSTOMERS AND TEAM
+• Customer records with the appliance installed and service history
+• Invite technicians, shops and customers with their own logins
+• Owner controls who can see and change what
+
+YOUR LANGUAGE
+• English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, മലയാളം
+
+SAFE AND PRIVATE
+• Every business's data is kept separate and secure
+• Works on Android and on the web at clearflowro.in
+
+Questions or ideas? Tap the chat icon on any screen to send us feedback.

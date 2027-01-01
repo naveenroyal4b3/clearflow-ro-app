@@ -1,0 +1,32 @@
+TiruFix dealer outreach messages
+================================
+Send one by one (10-20 new people a day). Send message 1 first; send the video and link only after they reply.
+Video: marketing/video/tirufix-demo.mp4   Website: https://clearflowro.in
+
+--- 1. First message (English) ---
+Namaste {name} garu, I'm Naveen from Tirupati. I've built a simple app for appliance and RO dealers: GST bills with a UPI QR, service job tracking and WhatsApp reminders for service due and pending payments. Can I send you a 1-minute video?
+
+--- 1. First message (Telugu) ---
+నమస్తే {name} గారు, నేను తిరుపతి నుండి నవీన్. అప్లయెన్స్, RO డీలర్ల కోసం ఒక సింపుల్ యాప్ తయారు చేశాను: UPI QR తో GST బిల్లులు, సర్వీస్ జాబ్ ట్రాకింగ్, సర్వీస్ డ్యూ మరియు పెండింగ్ పేమెంట్లకు WhatsApp రిమైండర్లు. 1 నిమిషం వీడియో పంపనా?
+
+--- 2. After they reply (English) ---
+Here's the video. It's called TiruFix. Try it free for 7 days, no card needed: https://clearflowro.in
+Or install "TiruFix" from the Play Store. If you share your price list (Excel is fine), I'll set up your products for you.
+
+--- 2. After they reply (Telugu) ---
+ఇదిగో వీడియో. యాప్ పేరు TiruFix. 7 రోజులు ఉచితంగా వాడండి, కార్డ్ అవసరం లేదు: https://clearflowro.in
+లేదా Play Store లో "TiruFix" ఇన్‌స్టాల్ చేయండి. మీ ధరల జాబితా (Excel అయినా సరే) పంపితే, మీ ప్రోడక్ట్‌లు నేనే సెట్ చేసి ఇస్తాను.
+
+--- 3. Follow-up after 2-3 days (English) ---
+Hi {name} garu, did you get a chance to look at TiruFix? I can show you in 10 minutes over a call, or visit your shop. Which time suits you?
+
+--- 3. Follow-up after 2-3 days (Telugu) ---
+నమస్తే {name} గారు, TiruFix చూసే అవకాశం వచ్చిందా? 10 నిమిషాల్లో ఫోన్‌లో చూపిస్తాను, లేదా మీ షాప్‌కి వస్తాను. మీకు ఏ సమయం వీలు?
+
+--- For people who signed up but did not use it (Rainbow Aquafresh, S7 Enterprises) ---
+Namaste {name} garu, I'm Naveen from TiruFix. You signed up on our app recently. Was anything difficult or missing? If you send me your price list, I'll set up your products and first customers for you, free.
+నమస్తే {name} గారు, నేను TiruFix నుండి నవీన్. మీరు ఇటీవల మా యాప్‌లో సైన్ అప్ చేశారు. ఏదైనా కష్టంగా అనిపించిందా లేదా ఏమైనా లేదా? మీ ధరల జాబితా పంపితే, మీ ప్రోడక్ట్‌లు, మొదటి కస్టమర్లను నేనే ఉచితంగా సెట్ చేసి ఇస్తాను.
+
+--- For spare-parts wholesalers (partner offer) ---
+Namaste {name} garu, I'm Naveen from Tirupati. I've built TiruFix, a billing and service app for the dealers and technicians you supply. If you recommend it to your dealers, I'll pay you ₹{amount} for every dealer who subscribes. Can I show you in 10 minutes?
+(Decide the amount yourself, for example ₹100-200 per paying dealer. Track it in the tracker's Notes column. The app's own referral code gives 30 free days only to a business that uses TiruFix, so a wholesaler needs this cash offer instead.)
