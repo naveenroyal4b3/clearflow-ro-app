@@ -1151,4 +1151,9 @@ export default {
   "WhatsApp is not installed": "WhatsApp इंस्टॉल नहीं है",
   "{days} days · earned {earned} · advances {advances} · paid {paid}": "{days} दिन · कमाई {earned} · एडवांस {advances} · दिया {paid}",
   "{wage} a day": "{wage} रोज़",
+  "Section": "हिस्सा",
+  "e.g. Foundation": "जैसे फ़ाउंडेशन",
+  "Group items into sections (BOQ)": "सामान को हिस्सों में बांटें (BOQ)",
+  "Sections to bill now": "अभी बिल करने वाले हिस्से",
+  "Each section gets its own subtotal on the PDF.": "PDF पर हर हिस्से का अपना उप-योग दिखेगा।",
 };

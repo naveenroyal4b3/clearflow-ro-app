@@ -91,7 +91,7 @@ type Gstr1Module = {
 type DataModule = {
   loadWorkspace: (client: SupabaseClient, profile: Profile) => Promise<WorkspaceData>;
   saveWorkspaceRecords: (client: SupabaseClient, profile: Profile, collection: Collection, records: object[], profiles?: { user_id?: string; id?: string; full_name?: string; name?: string }[]) => Promise<void>;
-  createSalesDocument: (client: SupabaseClient, document: { type: SalesDocument['type']; customerId: string; date: string; due: string; gst: boolean; items: Pick<LineItem, 'productId' | 'qty' | 'price' | 'discount'>[] }) => Promise<string>;
+  createSalesDocument: (client: SupabaseClient, document: { type: SalesDocument['type']; customerId: string; date: string; due: string; gst: boolean; items: Pick<LineItem, 'productId' | 'qty' | 'price' | 'discount' | 'section'>[] }) => Promise<string>;
   setSalesDocumentStatus: (client: SupabaseClient, documentId: string, status: string) => Promise<void>;
   setFeedbackStatus: (client: SupabaseClient, feedbackId: string, status: string) => Promise<void>;
   signedInElsewhere: (client: SupabaseClient) => Promise<boolean>;
@@ -167,13 +167,14 @@ type DocumentsModule = {
   documentHtml: (doc: SalesDocument, details: DocumentDetails) => string;
   invoiceRegisterRows: (documents: SalesDocument[], detailsFor: (doc: SalesDocument) => DocumentDetails) => (string | number)[][];
   invoiceRegisterHtml: (title: string, rows: (string | number)[][]) => string;
+  boqSections: string[];
 };
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const gst: GstModule = require('../../../src/gst.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const documents: DocumentsModule = require('../../../src/documents.js');
-export const { documentDetails, documentHtml, invoiceRegisterRows, invoiceRegisterHtml } = documents;
+export const { documentDetails, documentHtml, invoiceRegisterRows, invoiceRegisterHtml, boqSections } = documents;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const data: DataModule = require('../../../src/supabase-data.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports

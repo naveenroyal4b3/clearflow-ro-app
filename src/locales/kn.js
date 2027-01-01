@@ -1151,4 +1151,9 @@ export default {
   "WhatsApp is not installed": "WhatsApp ಇನ್‌ಸ್ಟಾಲ್ ಆಗಿಲ್ಲ",
   "{days} days · earned {earned} · advances {advances} · paid {paid}": "{days} ದಿನ · ಗಳಿಕೆ {earned} · ಮುಂಗಡ {advances} · ಕೊಟ್ಟದ್ದು {paid}",
   "{wage} a day": "ದಿನಕ್ಕೆ {wage}",
+  "Section": "ವಿಭಾಗ",
+  "e.g. Foundation": "ಉದಾ. ಅಡಿಪಾಯ",
+  "Group items into sections (BOQ)": "ಸರಕನ್ನು ವಿಭಾಗಗಳಾಗಿ ವಿಂಗಡಿಸಿ (BOQ)",
+  "Sections to bill now": "ಈಗ ಬಿಲ್ ಮಾಡಬೇಕಾದ ವಿಭಾಗಗಳು",
+  "Each section gets its own subtotal on the PDF.": "PDF ನಲ್ಲಿ ಪ್ರತಿ ವಿಭಾಗಕ್ಕೂ ತನ್ನದೇ ಉಪಮೊತ್ತ ಇರುತ್ತದೆ.",
 };

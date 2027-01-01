@@ -45,7 +45,7 @@ export type Product = {
   stock: number | null; gst: number; image?: string; customer?: number; technician?: number; shop?: number;
 };
 export type Job = { id: string; customerId: string; type: string; date: string; technician: string; status: string; notes: string };
-export type LineItem = { productId: string; name: string; qty: number; price: number; gst: number; hsn: string; unit: string; discount: number };
+export type LineItem = { productId: string; name: string; qty: number; price: number; gst: number; hsn: string; unit: string; discount: number; section?: string };
 export type SalesDocument = {
   id: string; type: 'Quotation' | 'Invoice' | 'Credit note'; customerId: string; date: string; due: string; gst: boolean; status: string;
   seller: { name: string; gstin: string; address: string; state: string; phone: string };

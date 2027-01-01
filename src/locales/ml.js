@@ -1151,4 +1151,9 @@ export default {
   "WhatsApp is not installed": "WhatsApp ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല",
   "{days} days · earned {earned} · advances {advances} · paid {paid}": "{days} ദിവസം · സമ്പാദിച്ചത് {earned} · അഡ്വാൻസ് {advances} · നൽകിയത് {paid}",
   "{wage} a day": "ദിവസം {wage}",
+  "Section": "വിഭാഗം",
+  "e.g. Foundation": "ഉദാ. അടിത്തറ",
+  "Group items into sections (BOQ)": "സാധനങ്ങളെ വിഭാഗങ്ങളായി തിരിക്കുക (BOQ)",
+  "Sections to bill now": "ഇപ്പോൾ ബിൽ ചെയ്യേണ്ട വിഭാഗങ്ങൾ",
+  "Each section gets its own subtotal on the PDF.": "PDF ൽ ഓരോ വിഭാഗത്തിനും സ്വന്തം ഉപമൊത്തം ഉണ്ടാകും.",
 };
