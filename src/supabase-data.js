@@ -27,7 +27,7 @@ async function selectOrganization(client, table, organizationId) {
 
 export async function loadWorkspace(client, profile) {
   const organizationId = profile.organization_id;
-  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits] = await Promise.all([
+  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits, workers, attendance, workerPayments] = await Promise.all([
     selectOrganization(client, 'customers', organizationId),
     selectOrganization(client, 'products', organizationId),
     selectOrganization(client, 'product_prices', organizationId),
@@ -39,8 +39,8 @@ export async function loadWorkspace(client, profile) {
     selectOrganization(client, 'profiles', organizationId),
     // AMC contracts, suppliers and purchase bills are the owner's; other roles read none.
     ...(profile.role === 'owner'
-      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits'].map(table => selectOrganization(client, table, organizationId))
-      : [[], [], [], [], [], []])
+      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits', 'workers', 'attendance', 'worker_payments'].map(table => selectOrganization(client, table, organizationId))
+      : [[], [], [], [], [], [], [], [], []])
   ]);
 
   const priceByProduct = new Map();
@@ -125,6 +125,10 @@ export async function loadWorkspace(client, profile) {
     // Water can deliveries and jar deposits (packaged drinking water businesses).
     deliveries: deliveries.map(item => ({ id: item.id, customerId: item.customer_id, productId: item.product_id, date: item.delivered_on, qty: Number(item.quantity) || 0, empties: item.empties_returned || 0, note: item.note || '', documentId: item.document_id || '' })),
     deposits: deposits.map(item => ({ id: item.id, customerId: item.customer_id, date: item.paid_on, jars: item.jars || 0, amount: Number(item.amount) || 0, method: item.method, note: item.note || '' })),
+    // Labour: workers, their attendance and the advances and wages paid (contractors).
+    workers: workers.map(item => ({ id: item.id, name: item.name, phone: item.phone || '', skill: item.skill || '', dailyWage: Number(item.daily_wage) || 0, active: item.active !== false })).sort((a, b) => a.name.localeCompare(b.name)),
+    attendance: attendance.map(item => ({ id: item.id, workerId: item.worker_id, date: item.worked_on, status: item.status, wage: Number(item.wage) || 0, customerId: item.customer_id || '', note: item.note || '' })),
+    workerPayments: workerPayments.map(item => ({ id: item.id, workerId: item.worker_id, date: item.paid_on, amount: Number(item.amount) || 0, kind: item.kind, method: item.method, note: item.note || '' })).sort((a, b) => b.date.localeCompare(a.date)),
     purchases: bills.map(bill => ({
       id: bill.id,
       supplierId: bill.supplier_id,
@@ -279,6 +283,40 @@ export async function saveWorkspaceRecords(client, profile, collection, records,
       paid_on: item.date,
       jars: Math.round(Number(item.jars) || 0),
       amount: Number(item.amount),
+      method: item.method || 'Cash',
+      note: item.note || ''
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'workers') {
+    result = await client.from('workers').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      name: String(item.name).trim(),
+      phone: item.phone || '',
+      skill: item.skill || '',
+      daily_wage: Math.max(0, Number(item.dailyWage) || 0),
+      active: item.active !== false,
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'attendance') {
+    result = await client.from('attendance').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      worker_id: item.workerId,
+      worked_on: item.date,
+      status: item.status,
+      wage: Math.max(0, Number(item.wage) || 0),
+      customer_id: item.customerId || null,
+      note: item.note || '',
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'workerPayments') {
+    result = await client.from('worker_payments').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      worker_id: item.workerId,
+      paid_on: item.date,
+      amount: Number(item.amount),
+      kind: item.kind || 'Wages',
       method: item.method || 'Cash',
       note: item.note || ''
     })), { onConflict: 'organization_id,id' });
@@ -458,6 +496,19 @@ export async function ensureWalkInCustomer(client, profile, customers) {
   if (customers.some(item => item.id === walkInCustomerId)) return walkInCustomerId;
   await saveWorkspaceRecords(client, profile, 'customers', [{ id: walkInCustomerId, name: 'Walk-in customer', phone: '00000 00000', email: '', address: '', type: 'Residential', installed: '', purifier: '', notes: 'Counter sales without a customer record.', gstin: '', state: '' }]);
   return walkInCustomerId;
+}
+
+/**
+ * Removes a row of labour records entered by mistake: an attendance day or a payment to a worker.
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {string} organizationId
+ * @param {'attendance' | 'worker_payments'} table
+ * @param {string} id
+ */
+export async function deleteLabourRecord(client, organizationId, table, id) {
+  if (table !== 'attendance' && table !== 'worker_payments') throw new Error('Unknown labour record');
+  const { error } = await client.from(table).delete().eq('organization_id', organizationId).eq('id', id);
+  if (error) throw error;
 }
 
 /**

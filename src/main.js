@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals } from './supabase-data.js';
+import { cachedWorkspace, cacheWorkspace, clearCachedWorkspaces, createSalesDocument, deleteAccount, inviteMember, loadAuditLog, loadWorkspace, reportClientError, saveWorkspaceRecords, setFeedbackStatus, setSalesDocumentStatus, signedInElsewhere, startSubscription, updateOrganization, uploadProductImage, productImageUrls, loadCatalogPhotos, isPlatformAdmin, uploadCatalogPhoto, removeCatalogPhoto, sendAppFeedback, loadAppFeedback, removeAppFeedback, applyReferral, appLinks, supportLink, isSample, addSampleData, removeSampleData, sampleTrades, setBusinessTypes, ensureWalkInCustomer, walkInCustomerId, deleteDelivery, deleteLabourRecord, billDeliveries, createPurchaseBill, deletePurchaseBill, recordPayment, deletePayment, paymentMethods, createCreditNote, loadReferrals } from './supabase-data.js';
 import { catalogPhotoUrl, photoCredits, productArtSvg, productKindLabels, productKinds, applianceGroup, applianceGroups, groupsIn } from './product-icons.js';
 const groupLabel = item => applianceGroups.find(([key]) => key === applianceGroup(item))?.[1] || 'Other';
 import { stateFromGstin, stateOptions, taxBreakup, validPhone, joinPhone, splitPhone, validUpi } from './gst.js';
@@ -10,6 +10,7 @@ import { depositHeld, jarsHeld, monthlyBills, regularCustomers } from './deliver
 import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, returnable, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
+import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
 import { documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
 import { version as appVersion } from '../package.json';
@@ -46,13 +47,15 @@ msg('Cash'); msg('UPI'); msg('Card'); msg('Bank transfer'); msg('Cheque');
 // Appliance types (applianceGroups in product-icons.js), shown with t().
 msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('AC & refrigeration'); msg('Glass, aluminium & fabrication'); msg('Home services'); msg('Packaged drinking water'); msg('General & provisional store'); msg('Groceries & daily needs'); msg('Groceries'); msg('Walk-in customer'); msg('Taken'); msg('Refunded'); msg('Paints & painting'); msg('Appliances & RO'); msg('Paint shop'); msg('Electrical & plumbing'); msg('Interiors & carpentry'); msg('Construction'); msg('Exteriors, glass & roofing'); msg('Interiors & furniture'); msg('Electrical'); msg('Hardware & tools'); msg('Paints & painting'); msg('Plumbing & sanitary'); msg('Solar'); msg('Water purifiers'); msg('Air conditioners'); msg('Refrigerators & freezers'); msg('Washing machines & dishwashers'); msg('TVs & audio'); msg('Kitchen appliances'); msg('Water heaters'); msg('Coolers, fans & room heaters'); msg('Cleaning & personal care'); msg('Inverters, batteries & stabilizers'); msg('Water pumps'); msg('Other');
 msg('Active'); msg('Inactive');
+// Labour attendance and payments to workers (labour.js), shown with t().
+msg('Present'); msg('Half day'); msg('Absent'); msg('Wages'); msg('Advance');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
 msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -93,6 +96,9 @@ let deliveryDate = '';
 let deliveryMonth = '';
 let deliveryProduct = '';
 let deliveryExtra = [];
+let labourTab = 'Attendance';
+let labourDate = '';
+let labourWeek = '';
 let catalogTab = 'All products';
 let catalogType = 'all';
 let searchQuery = '';
@@ -367,7 +373,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['labour'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -532,6 +538,7 @@ function render() {
   if (view === 'amc') renderAmc();
   if (view === 'purchases') renderPurchases();
   if (view === 'deliveries') { if (!deliveryDate) deliveryDate = isoToday(); renderDeliveries(); }
+  if (view === 'labour') renderLabour();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1188,10 +1195,11 @@ function openMoreMenu() {
     ['catalog', t('Product catalogue'), icons.product],
     ['amc', t('AMC contracts'), icons.calendar],
     ...(isWaterBusiness() ? [['deliveries', t('Deliveries'), icons.calendar]] : []),
+    ...(isLabourBusiness() ? [['labour', t('Labour'), icons.person]] : []),
     ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'labour', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1391,6 +1399,106 @@ function openDepositForm(customerId) {
     data = await loadWorkspace(supabaseClient, profile);
     closeModal(); render(); toast(t('Deposit saved'));
   });
+}
+// Labour (builders, interior, exterior and painting contractors): who worked each day and at which
+// site, the weekly pay sheet, and the workers with their daily wage. Owner only.
+const labourTabs = [msg('Attendance'), msg('Pay sheet'), msg('Workers')];
+const isLabourBusiness = () => (organization?.business_types || []).some(type => labourTrades.includes(type));
+const workerSkills = ['Mason', 'Helper', 'Carpenter', 'Painter', 'Electrician', 'Plumber', 'Bar bender', 'Tile layer', 'Welder', 'Supervisor'];
+function renderLabour() {
+  const workers = data.workers || [];
+  const attendance = data.attendance || [];
+  const payments = data.workerPayments || [];
+  const tabs = `<div class="tabs">${labourTabs.map(tab => `<button class="tab ${labourTab === tab ? 'active' : ''}" data-labour-tab="${tab}">${t(tab)}</button>`).join('')}</div>`;
+  const head = pageHead(t('Site workers'), t('Labour'), t('Daily attendance at each site, advances and the weekly pay sheet.'), `<button class="button" data-action="new-worker">${icons.plus} ${t('Add worker')}</button>`);
+  if (!workers.length) { page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="empty">${t('Add your masons, helpers and other workers with their daily wage to start.')}</div></section>`; return; }
+  if (labourTab === 'Workers') {
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="table-scroll"><table><thead><tr><th>${t('Worker')}</th><th>${t('Phone')}</th><th>${t('Daily wage')}</th><th>${t('Balance')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${workers.map(worker => { const balance = workerBalance(worker.id, attendance, payments).due; return `<tr><td><strong>${esc(worker.name)}</strong><div class="muted-cell">${esc(worker.skill)}</div></td><td>${esc(worker.phone || '—')}</td><td>${money(worker.dailyWage)}</td><td><strong>${money(balance)}</strong>${balance < 0 ? `<div class="muted-cell">${esc(t('advance to work off'))}</div>` : ''}</td><td><span class="status ${worker.active ? 'paid' : 'cancelled'}">${t(worker.active ? 'Active' : 'Inactive')}</span></td><td><div class="reminder-actions"><button class="button secondary small-button" data-worker-pay="${esc(worker.id)}">${t('Pay')}</button><button class="button secondary small-button" data-edit-worker="${esc(worker.id)}">${t('Edit')}</button></div></td></tr>`; }).join('')}</tbody></table></div></section>`;
+    return;
+  }
+  if (labourTab === 'Pay sheet') {
+    const from = weekStart(labourWeek || isoToday());
+    const to = addDays(from, 6);
+    const rows = paySheet(workers, attendance, payments, from, to);
+    const sum = key => rows.reduce((total, row) => total + row[key], 0);
+    const text = paySheetText(rows, {
+      title: t('{business} pay sheet, {from} to {to}', { business: organization?.name || '', from: date(from), to: date(to) }),
+      line: row => t('{name}: {days} days, earned {earned}, advances {advances}, paid {paid}, balance {balance}', { name: row.name, days: row.days, earned: money(row.earned), advances: money(row.advances), paid: money(row.paid), balance: money(row.balance) }),
+      total: t('Total earned {earned}. Balance to pay {balance}.', { earned: money(sum('earned')), balance: money(rows.reduce((total, row) => total + Math.max(0, row.balance), 0)) })
+    });
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="toolbar delivery-toolbar"><input type="date" class="filter-select" id="labour-week" value="${esc(from)}" aria-label="${esc(t('Week'))}"><span class="role-tag">${esc(t('{from} to {to}', { from: date(from), to: date(to) }))}</span>${rows.length ? `<a class="button secondary small-button" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${t('Share on WhatsApp')}</a>` : ''}</div><div class="table-scroll"><table><thead><tr><th>${t('Worker')}</th><th>${t('Days')}</th><th>${t('Earned')}</th><th>${t('Advances')}</th><th>${t('Paid')}</th><th>${t('Balance')}</th><th></th></tr></thead><tbody>${rows.length ? rows.map(row => `<tr><td><strong>${esc(row.name)}</strong></td><td>${row.days}</td><td>${money(row.earned)}</td><td>${money(row.advances)}</td><td>${money(row.paid)}</td><td><strong>${money(row.balance)}</strong></td><td><button class="button secondary small-button" data-worker-pay="${esc(row.workerId)}">${t('Pay')}</button></td></tr>`).join('') + `<tr><td><strong>${t('Total')}</strong></td><td>${sum('days')}</td><td><strong>${money(sum('earned'))}</strong></td><td>${money(sum('advances'))}</td><td>${money(sum('paid'))}</td><td><strong>${money(sum('balance'))}</strong></td><td></td></tr>` : `<tr><td colspan="7" class="empty">${t('No attendance in this week.')}</td></tr>`}</tbody></table></div><p class="panel-note labour-note">${esc(t('Balance is everything earned up to the end of the week minus everything paid. A minus balance is an advance still to be worked off.'))}</p></section>`;
+    page.querySelector('#labour-week').addEventListener('change', event => { labourWeek = event.target.value || isoToday(); renderLabour(); });
+    return;
+  }
+  // Attendance: a row per active worker (and anyone marked that day), with the site they were at.
+  if (!labourDate) labourDate = isoToday();
+  const onDay = attendance.filter(item => item.date === labourDate);
+  const shown = workers.filter(worker => worker.active || onDay.some(item => item.workerId === worker.id));
+  const lastSite = workerId => attendance.filter(item => item.workerId === workerId && item.customerId && item.date < labourDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.customerId || '';
+  const sites = data.customers.filter(item => item.id !== walkInCustomerId);
+  page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="toolbar delivery-toolbar"><input type="date" class="filter-select" id="labour-date" value="${esc(labourDate)}" max="${isoToday()}" aria-label="${esc(t('Date'))}"><button class="button secondary small-button" type="button" data-action="all-present">${t('Mark all present')}</button></div><div class="table-scroll"><table class="delivery-table"><thead><tr><th>${t('Worker')}</th><th>${t('Attendance')}</th><th>${t('Site')}</th></tr></thead><tbody>${shown.map(worker => { const entry = onDay.find(item => item.workerId === worker.id); const site = entry ? entry.customerId : lastSite(worker.id); return `<tr data-attendance-row="${esc(worker.id)}" data-entry="${esc(entry?.id || '')}"><td><strong>${esc(worker.name)}</strong><div class="muted-cell">${esc([worker.skill, money(entry ? entry.wage : worker.dailyWage)].filter(Boolean).join(' · '))}</div></td><td><select class="filter-select" name="status" aria-label="${esc(t('Attendance for {name}', { name: worker.name }))}"><option value="">—</option>${attendanceStatuses.map(status => `<option value="${status}" ${entry?.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></td><td><select class="filter-select" name="site" aria-label="${esc(t('Site for {name}', { name: worker.name }))}"><option value="">${t('No site')}</option>${sites.map(item => `<option value="${esc(item.id)}" ${site === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div><div class="modal-actions delivery-save"><button class="button" data-action="save-attendance">${t('Save attendance')}</button></div></section>`;
+  page.querySelector('#labour-date').addEventListener('change', event => { labourDate = event.target.value || isoToday(); renderLabour(); });
+}
+async function saveAttendance(button) {
+  if (planBlocked()) return;
+  const save = [];
+  const remove = [];
+  page.querySelectorAll('[data-attendance-row]').forEach(row => {
+    const worker = (data.workers || []).find(item => item.id === row.dataset.attendanceRow);
+    const existing = (data.attendance || []).find(item => item.id === row.dataset.entry);
+    const status = row.querySelector('[name="status"]').value;
+    const customerId = row.querySelector('[name="site"]').value;
+    if (!status) { if (existing) remove.push(existing.id); return; }
+    if (existing && existing.status === status && existing.customerId === customerId) return;
+    save.push({ id: existing?.id || `AT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, workerId: worker.id, date: labourDate, status, wage: existing ? existing.wage : worker.dailyWage, customerId, note: existing?.note || '' });
+  });
+  if (!save.length && !remove.length) { toast(t('Nothing changed.')); return; }
+  button.disabled = true;
+  try {
+    if (save.length) await saveWorkspaceRecords(supabaseClient, profile, 'attendance', save);
+    for (const id of remove) await deleteLabourRecord(supabaseClient, profile.organization_id, 'attendance', id);
+    data = await loadWorkspace(supabaseClient, profile);
+    render();
+    toast(t('Attendance saved for {date}', { date: date(labourDate) }));
+  } catch (error) { button.disabled = false; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+function openWorkerForm(worker = null) {
+  if (planBlocked()) return;
+  const item = worker || { name: '', phone: '', skill: '', dailyWage: '', active: true };
+  showModal(worker ? t('Edit worker') : t('Add worker'), t('Daily wage is what one full day pays. A half day pays half.'), `<div class="form-grid"><div class="field"><label for="worker-name">${t('Name *')}</label><input id="worker-name" name="name" required maxlength="120" value="${esc(item.name)}"></div><div class="field"><label for="worker-phone">${t('Phone')}</label><input id="worker-phone" name="phone" type="tel" inputmode="tel" maxlength="18" value="${esc(item.phone)}"></div><div class="field"><label for="worker-skill">${t('Work')}</label><input id="worker-skill" name="skill" list="worker-skills" maxlength="60" placeholder="${esc(t('e.g. Mason, Helper'))}" value="${esc(item.skill)}"><datalist id="worker-skills">${workerSkills.map(skill => `<option value="${skill}">`).join('')}</datalist></div><div class="field"><label for="worker-wage">${t('Daily wage (₹) *')}</label><input id="worker-wage" name="wage" type="number" min="0" step="any" required value="${esc(String(item.dailyWage))}"></div><label class="trade-check"><input type="checkbox" name="active" ${item.active ? 'checked' : ''}> <span>${t('Working now (shows in attendance)')}</span></label></div>`, t('Save worker'), async values => {
+    const name = String(values.get('name') || '').trim();
+    if (!name) throw new Error(t('Enter the worker’s name.'));
+    const entry = { id: worker?.id || `WK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, name, phone: String(values.get('phone') || '').trim(), skill: String(values.get('skill') || '').trim(), dailyWage: Math.max(0, Number(values.get('wage')) || 0), active: values.get('active') === 'on' };
+    await saveWorkspaceRecords(supabaseClient, profile, 'workers', [entry]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Worker saved'));
+  });
+}
+// Advances and wages paid to a worker, with the history; a payment entered by mistake can be deleted.
+function openWorkerPayment(workerId) {
+  if (planBlocked()) return;
+  const worker = (data.workers || []).find(item => item.id === workerId);
+  if (!worker) return;
+  const payments = (data.workerPayments || []).filter(item => item.workerId === workerId);
+  const balance = workerBalance(workerId, data.attendance || [], data.workerPayments || []);
+  const history = payments.length ? `<ol class="report-list payment-list">${payments.slice(0, 20).map(payment => `<li><span>${date(payment.date)} · ${esc(t(payment.kind))} · ${esc(t(payment.method))}${payment.note ? ` · ${esc(payment.note)}` : ''}</span><strong>${money(payment.amount)}</strong><button type="button" class="row-action" data-delete-worker-payment="${esc(payment.id)}" aria-label="${esc(t('Delete payment'))}" title="${esc(t('Delete payment'))}">${icons.close}</button></li>`).join('')}</ol>` : `<p class="panel-note">${esc(t('No payments recorded yet.'))}</p>`;
+  const summary = `<div class="invoice-total"><div><span>${t('Earned')}</span><strong>${money(balance.earned)}</strong></div><div><span>${t('Paid so far')}</span><strong>${money(balance.paid)}</strong></div><div class="grand"><span>${t('Balance')}</span><strong>${money(balance.due)}</strong></div></div>`;
+  showModal(t('Pay {name}', { name: worker.name }), worker.skill, `${summary}${history}<div class="form-grid"><div class="field"><label for="wp-kind">${t('Type')}</label><select id="wp-kind" name="kind">${workerPaymentKinds.map(kind => `<option value="${kind}">${t(kind)}</option>`).join('')}</select></div><div class="field"><label for="wp-amount">${t('Amount (₹) *')}</label><input id="wp-amount" name="amount" type="number" min="1" step="any" required value="${balance.due > 0 ? balance.due : ''}"></div><div class="field"><label for="wp-date">${t('Date')}</label><input id="wp-date" name="date" type="date" required value="${isoToday()}" max="${isoToday()}"></div><div class="field"><label for="wp-method">${t('Paid by')}</label><select id="wp-method" name="method">${paymentMethods.map(method => `<option value="${method}">${t(method)}</option>`).join('')}</select></div><div class="field full"><label for="wp-note">${t('Note')}</label><input id="wp-note" name="note" maxlength="200"></div></div>`, t('Save payment'), async values => {
+    const amount = Math.round(Number(values.get('amount')) * 100) / 100;
+    if (!(amount > 0)) throw new Error(t('Enter an amount above zero.'));
+    await saveWorkspaceRecords(supabaseClient, profile, 'workerPayments', [{ id: `WP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, workerId, date: String(values.get('date')), amount, kind: String(values.get('kind')), method: String(values.get('method')), note: String(values.get('note') || '') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Payment saved'));
+  });
+}
+async function removeWorkerPayment(id) {
+  if (planBlocked()) return;
+  if (!confirm(t('Delete this payment? Use it only for a payment recorded by mistake.'))) return;
+  try { await deleteLabourRecord(supabaseClient, profile.organization_id, 'worker_payments', id); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(t('Payment deleted')); }
+  catch (error) { toast(errorMessage(error, t('Try again.'))); }
+}
+function markAllPresent() {
+  page.querySelectorAll('[data-attendance-row] [name="status"]').forEach(select => { if (!select.value) select.value = 'Present'; });
 }
 // The seller details printed on quotations and GST invoices.
 function openBusinessForm() {
@@ -1660,6 +1768,17 @@ document.addEventListener('click', event => {
   if (action === 'new-sale') openSaleForm();
   if (action === 'new-product') openProductForm();
   if (action === 'save-deliveries') saveDeliveries(event.target.closest('[data-action]'));
+  if (action === 'save-attendance') saveAttendance(event.target.closest('[data-action]'));
+  if (action === 'all-present') markAllPresent();
+  if (action === 'new-worker') openWorkerForm();
+  const labourTabValue = event.target.closest('[data-labour-tab]')?.dataset.labourTab;
+  if (labourTabValue) { labourTab = labourTabValue; renderLabour(); }
+  const workerEdit = event.target.closest('[data-edit-worker]')?.dataset.editWorker;
+  if (workerEdit) openWorkerForm((data.workers || []).find(item => item.id === workerEdit));
+  const workerPay = event.target.closest('[data-worker-pay]')?.dataset.workerPay;
+  if (workerPay) openWorkerPayment(workerPay);
+  const workerPaymentDelete = event.target.closest('[data-delete-worker-payment]')?.dataset.deleteWorkerPayment;
+  if (workerPaymentDelete) removeWorkerPayment(workerPaymentDelete);
   const deliveryTabValue = event.target.closest('[data-delivery-tab]')?.dataset.deliveryTab;
   if (deliveryTabValue) { deliveryTab = deliveryTabValue; renderDeliveries(); }
   const billFor = event.target.closest('[data-bill-customer]')?.dataset.billCustomer;
