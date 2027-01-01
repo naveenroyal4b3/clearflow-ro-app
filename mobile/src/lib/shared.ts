@@ -4,7 +4,7 @@
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem } from './catalog';
-import type { AmcContract, Attendance, Customer, Delivery, Deposit, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
+import type { AmcContract, Attendance, Customer, Delivery, Deposit, ProjectStage, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
 type TaxRow<T> = T & { discount: number; taxable: number; rate: number; cgst: number; sgst: number; igst: number; total: number };
@@ -22,7 +22,7 @@ type GstModule = {
   validUpi: (value: string) => string;
 };
 
-type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments';
+type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments' | 'stages';
 type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
@@ -76,6 +76,16 @@ type LabourModule = {
   paySheet: (workers: Worker[], attendance: Attendance[], payments: WorkerPayment[], from: string, to: string) => PaySheetRow[];
   paySheetText: (rows: PaySheetRow[], text: { title: string; line: (row: PaySheetRow) => string; total: string }) => string;
 };
+type ProjectProgress = { total: number; done: number; percent: number; current: ProjectStage | null; late: ProjectStage[]; amount: number; amountDone: number };
+type ProjectsModule = {
+  stageStatuses: string[];
+  stageTemplate: string[];
+  stagesOf: (stages: ProjectStage[], customerId: string) => ProjectStage[];
+  projectProgress: (stages: ProjectStage[], today: string) => ProjectProgress;
+  projectList: (stages: ProjectStage[], customers: { id: string; name: string }[], today: string) => { customerId: string; name: string; stages: ProjectStage[]; progress: ProjectProgress }[];
+  stageBar: (stage: ProjectStage, stages: ProjectStage[]) => { left: number; width: number } | null;
+  sectionQuotation: (documents: SalesDocument[], customerId: string) => { quotation: SalesDocument; sections: string[] } | null;
+};
 type TradesModule = {
   trades: [string, string][];
   tradeKeys: string[];
@@ -122,7 +132,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
-  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments', id: string) => Promise<void>;
+  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments' | 'project_stages', id: string) => Promise<void>;
   loadReferrals: (client: SupabaseClient) => Promise<{ signed_up: number; paying: number; months_given: number; is_partner: boolean } | null>;
   createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
@@ -194,6 +204,9 @@ const deliveriesModule: DeliveriesModule = require('../../../src/deliveries.js')
 export const { jarsHeld, depositHeld, regularCustomers, monthlyBills } = deliveriesModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const labourModule: LabourModule = require('../../../src/labour.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const projectsModule: ProjectsModule = require('../../../src/projects.js');
+export const { stageStatuses, stageTemplate, stagesOf, projectProgress, projectList, stageBar, sectionQuotation } = projectsModule;
 export const { attendanceStatuses, workerPaymentKinds, labourTrades, dayValue, weekStart, addDays, workerBalance, paySheet, paySheetText } = labourModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');

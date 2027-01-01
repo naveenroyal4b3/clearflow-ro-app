@@ -10,6 +10,7 @@ import { depositHeld, jarsHeld, monthlyBills, regularCustomers } from './deliver
 import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, firstServiceDate, monthReport, purchaseTotals, returnable, serviceDue, unpaidInvoices, whatsappLink } from './reminders.js';
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
+import { projectList, projectProgress, sectionQuotation, stageBar, stageStatuses, stageTemplate, stagesOf } from './projects.js';
 import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
 import { boqSections, documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
@@ -49,13 +50,15 @@ msg('All types'); msg('CCTV & security'); msg('Construction materials'); msg('AC
 msg('Active'); msg('Inactive');
 // Labour attendance and payments to workers (labour.js), shown with t().
 msg('Present'); msg('Half day'); msg('Absent'); msg('Wages'); msg('Advance');
+// Project stage statuses (projects.js), shown with t().
+msg('Not started'); msg('Running'); msg('Done');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
 msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -97,6 +100,7 @@ let deliveryMonth = '';
 let deliveryProduct = '';
 let deliveryExtra = [];
 let labourTab = 'Attendance';
+let projectId = '';
 let labourDate = '';
 let labourWeek = '';
 let catalogTab = 'All products';
@@ -373,7 +377,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['labour'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -539,6 +543,7 @@ function render() {
   if (view === 'purchases') renderPurchases();
   if (view === 'deliveries') { if (!deliveryDate) deliveryDate = isoToday(); renderDeliveries(); }
   if (view === 'labour') renderLabour();
+  if (view === 'projects') renderProjects();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1195,11 +1200,11 @@ function openMoreMenu() {
     ['catalog', t('Product catalogue'), icons.product],
     ['amc', t('AMC contracts'), icons.calendar],
     ...(isWaterBusiness() ? [['deliveries', t('Deliveries'), icons.calendar]] : []),
-    ...(isLabourBusiness() ? [['labour', t('Labour'), icons.person]] : []),
+    ...(isLabourBusiness() ? [['projects', t('Projects'), icons.calendar], ['labour', t('Labour'), icons.person]] : []),
     ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'labour', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'projects', 'labour', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1400,6 +1405,93 @@ function openDepositForm(customerId) {
     closeModal(); render(); toast(t('Deposit saved'));
   });
 }
+// Projects (builders and contractors): each site's stages with planned dates, status and the amount
+// paid at each stage, on a simple timeline. A stage named like a BOQ section can be billed from the
+// site's quotation. Owner only.
+function progressBar(percent) {
+  return `<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>`;
+}
+function renderProjects() {
+  const stages = data.stages || [];
+  const today = isoToday();
+  const head = pageHead(t('Site progress'), t('Projects'), t('Each site’s stages, dates and stage payments.'), `<button class="button" data-action="new-project">${icons.plus} ${t('New project')}</button>`);
+  const project = projectId && stages.some(stage => stage.customerId === projectId) ? projectId : '';
+  if (!project) {
+    const list = projectList(stages, data.customers, today);
+    page.innerHTML = `${head}${list.length ? `<div class="project-grid">${list.map(item => { const progress = item.progress; return `<button class="panel project-card" type="button" data-open-project="${esc(item.customerId)}"><strong>${esc(item.name)}</strong><span class="muted-cell">${esc(customer(item.customerId).address || '')}</span>${progressBar(progress.percent)}<span>${esc(t('{done} of {total} stages done ({percent}%)', { done: progress.done, total: progress.total, percent: progress.percent }))}</span>${progress.current ? `<span class="muted-cell">${esc(t('Now: {stage}', { stage: progress.current.name }))}</span>` : ''}${progress.late.length ? `<span class="status overdue">${esc(t('{count} stages late', { count: progress.late.length }))}</span>` : ''}</button>`; }).join('')}</div>` : `<section class="panel"><div class="empty">${t('No projects yet. Start one for a site with the usual stages, or with the sections of its quotation.')}</div></section>`}`;
+    return;
+  }
+  const own = stagesOf(stages, project);
+  const progress = projectProgress(own, today);
+  const boq = sectionQuotation(data.documents, project);
+  const row = (stage, index) => {
+    const bar = stageBar(stage, own);
+    const late = stage.status !== 'Done' && stage.end && stage.end < today;
+    const billable = boq?.sections.includes(stage.name);
+    return `<tr><td>${index + 1}</td><td><strong>${esc(stage.name)}</strong>${stage.note ? `<div class="muted-cell">${esc(stage.note)}</div>` : ''}</td><td>${stage.start || stage.end ? `${shortDate(stage.start) || '—'} – ${shortDate(stage.end) || '—'}` : '—'}${late ? `<div class="status overdue">${t('Late')}</div>` : ''}</td><td class="timeline-cell">${bar ? `<div class="timeline"><span class="${stage.status === 'Done' ? 'done' : late ? 'late' : stage.status === 'Running' ? 'running' : ''}" style="left:${bar.left}%;width:${bar.width}%"></span></div>` : ''}</td><td><select class="filter-select" data-stage-status="${esc(stage.id)}" aria-label="${esc(t('Status of {stage}', { stage: stage.name }))}">${stageStatuses.map(status => `<option value="${status}" ${stage.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></td><td>${stage.amount ? money(stage.amount) : '—'}</td><td><div class="reminder-actions">${billable ? `<button class="button secondary small-button" data-bill-stage="${esc(stage.id)}">${t('Bill')}</button>` : ''}<button class="button secondary small-button" data-edit-stage="${esc(stage.id)}">${t('Edit')}</button></div></td></tr>`;
+  };
+  page.innerHTML = `${pageHead(t('Site progress'), customer(project).name, customer(project).address || '', `<div class="head-actions"><button class="button secondary" data-action="all-projects">${t('All projects')}</button><button class="button" data-action="new-stage">${icons.plus} ${t('Add stage')}</button></div>`)}<section class="panel project-summary">${progressBar(progress.percent)}<span>${esc(t('{done} of {total} stages done ({percent}%)', { done: progress.done, total: progress.total, percent: progress.percent }))}</span>${progress.amount ? `<span>${esc(t('Stage payments: {done} of {total}', { done: money(progress.amountDone), total: money(progress.amount) }))}</span>` : ''}${boq ? `<span class="muted-cell">${esc(t('Stages named like the sections of {id} can be billed from it.', { id: boq.quotation.id }))}</span>` : ''}</section><section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>#</th><th>${t('Stage')}</th><th>${t('Planned')}</th><th>${t('Timeline')}</th><th>${t('Status')}</th><th>${t('Amount')}</th><th></th></tr></thead><tbody>${own.map(row).join('')}</tbody></table></div></section>`;
+}
+function openProjectForm() {
+  if (planBlocked()) return;
+  const sites = data.customers.filter(item => item.id !== walkInCustomerId && !(data.stages || []).some(stage => stage.customerId === item.id));
+  if (!sites.length) { toast(t('Add the client as a customer first.')); return; }
+  showModal(t('New project'), t('Choose the site and how to start its stages. You can change them later.'), `<div class="form-grid"><div class="field full"><label for="project-customer">${t('Site / client *')}</label><select id="project-customer" name="customerId" required>${sites.map(item => `<option value="${esc(item.id)}">${esc(item.name)}${item.purifier ? ` · ${esc(item.purifier)}` : ''}</option>`).join('')}</select></div><div class="field full"><label for="project-start">${t('Start with')}</label><select id="project-start" name="start"><option value="template">${t('The usual stages (Foundation to Finishing)')}</option><option value="quotation">${t('The sections of the site’s latest quotation')}</option><option value="empty">${t('No stages, I will add them')}</option></select></div></div>`, t('Create project'), async values => {
+    const customerId = String(values.get('customerId'));
+    const start = String(values.get('start'));
+    const boq = sectionQuotation(data.documents, customerId);
+    if (start === 'quotation' && !boq) throw new Error(t('This site has no quotation in sections yet. Choose the usual stages instead.'));
+    const names = start === 'template' ? stageTemplate : start === 'quotation' ? boq.sections : [];
+    const stages = names.map((name, index) => ({ id: `ST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId, name, start: '', end: '', status: 'Not started', amount: 0, order: index + 1, note: '' }));
+    if (stages.length) await saveWorkspaceRecords(supabaseClient, profile, 'stages', stages);
+    data = await loadWorkspace(supabaseClient, profile);
+    projectId = customerId;
+    closeModal();
+    if (!stages.length) { render(); openStageForm(null, customerId); return; }
+    render(); toast(t('Project started'));
+  });
+}
+function openStageForm(stage = null, customerId = projectId) {
+  if (planBlocked()) return;
+  const own = stagesOf(data.stages || [], customerId);
+  const item = stage || { name: '', start: '', end: '', status: 'Not started', amount: '', note: '', order: (own[own.length - 1]?.order || 0) + 1 };
+  showModal(stage ? t('Edit stage') : t('Add stage'), customer(customerId).name, `<div class="form-grid"><div class="field full"><label for="stage-name">${t('Stage *')}</label><input id="stage-name" name="name" required maxlength="80" list="stage-names" value="${esc(item.name)}"><datalist id="stage-names">${stageTemplate.map(name => `<option value="${esc(name)}">`).join('')}</datalist></div><div class="field"><label for="stage-start">${t('Planned start')}</label><input id="stage-start" name="start" type="date" value="${esc(item.start)}"></div><div class="field"><label for="stage-end">${t('Planned end')}</label><input id="stage-end" name="end" type="date" value="${esc(item.end)}"></div><div class="field"><label for="stage-status">${t('Status')}</label><select id="stage-status" name="status">${stageStatuses.map(status => `<option value="${status}" ${item.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></div><div class="field"><label for="stage-amount">${t('Stage payment (₹)')}</label><input id="stage-amount" name="amount" type="number" min="0" step="any" value="${esc(String(item.amount || ''))}"></div><div class="field"><label for="stage-order">${t('Order')}</label><input id="stage-order" name="order" type="number" min="0" step="1" value="${esc(String(item.order))}"></div><div class="field full"><label for="stage-note">${t('Note')}</label><input id="stage-note" name="note" maxlength="200" value="${esc(item.note || '')}"></div>${stage ? `<div class="field full"><button class="button secondary danger-text" type="button" data-delete-stage="${esc(stage.id)}">${t('Delete stage')}</button></div>` : ''}</div>`, t('Save stage'), async values => {
+    const name = String(values.get('name') || '').trim();
+    const start = String(values.get('start') || '');
+    const end = String(values.get('end') || '');
+    if (!name) throw new Error(t('Enter the stage name.'));
+    if (start && end && end < start) throw new Error(t('The planned end cannot be before the start.'));
+    const status = String(values.get('status'));
+    const entry = { id: stage?.id || `ST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, customerId, name, start, end, status, doneOn: status === 'Done' ? (stage?.doneOn || isoToday()) : '', amount: Math.max(0, Number(values.get('amount')) || 0), order: Math.round(Number(values.get('order')) || 0), note: String(values.get('note') || '') };
+    await saveWorkspaceRecords(supabaseClient, profile, 'stages', [entry]);
+    data = await loadWorkspace(supabaseClient, profile);
+    projectId = customerId;
+    closeModal(); render(); toast(t('Stage saved'));
+  });
+}
+async function setStageStatus(id, status, select) {
+  const stage = (data.stages || []).find(item => item.id === id);
+  if (!stage) return;
+  if (planBlocked()) { select.value = stage.status; return; }
+  try {
+    await saveWorkspaceRecords(supabaseClient, profile, 'stages', [{ ...stage, status, doneOn: status === 'Done' ? (stage.doneOn || isoToday()) : '' }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    render();
+    toast(t('{stage} marked {status}', { stage: stage.name, status: t(status).toLowerCase() }));
+  } catch (error) { select.value = stage.status; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+async function removeStage(id) {
+  if (planBlocked()) return;
+  if (!confirm(t('Delete this stage?'))) return;
+  try { await deleteLabourRecord(supabaseClient, profile.organization_id, 'project_stages', id); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(t('Stage deleted')); }
+  catch (error) { toast(errorMessage(error, t('Try again.'))); }
+}
+function billStage(id) {
+  const stage = (data.stages || []).find(item => item.id === id);
+  const boq = stage && sectionQuotation(data.documents, stage.customerId);
+  if (!boq) return;
+  openSaleForm('Invoice', boq.quotation, [stage.name]);
+}
 // Labour (builders, interior, exterior and painting contractors): who worked each day and at which
 // site, the weekly pay sheet, and the workers with their daily wage. Owner only.
 const labourTabs = [msg('Attendance'), msg('Pay sheet'), msg('Workers')];
@@ -1568,7 +1660,7 @@ function openProductForm() {
   form.elements.category.addEventListener('change', showStock);
 }
 // A new quotation or invoice; from a quotation, an invoice with its customer, items and prices.
-function openSaleForm(type = 'Quotation', from = null) {
+function openSaleForm(type = 'Quotation', from = null, onlySections = null) {
   if (profile.role !== 'owner') { toast(t('Only the owner can create quotations or invoices')); return; }
   if (planBlocked()) return;
   if (!data.products.length) { toast(t('Add a product before creating a document')); return; }
@@ -1577,7 +1669,7 @@ function openSaleForm(type = 'Quotation', from = null) {
   // A bill of quantities (contractors): lines grouped into sections with subtotals. From a quotation
   // in sections, an invoice can bill some sections now (one stage) and the rest later.
   const fromSections = from ? [...new Set(from.items.map(item => item.section || '').filter(Boolean))] : [];
-  const boqChoice = isLabourBusiness() || fromSections.length ? `<div class="field full"><label class="price-toggle"><input type="checkbox" id="boq-check" ${fromSections.length ? 'checked' : ''}> ${t('Group items into sections (BOQ)')}</label>${fromSections.length && type === 'Invoice' ? `<div class="bill-sections"><small>${t('Sections to bill now')}</small>${fromSections.map(name => `<label class="trade-check"><input type="checkbox" name="bill-section" value="${esc(name)}" checked> <span>${esc(name)}</span></label>`).join('')}</div>` : ''}</div>` : '';
+  const boqChoice = isLabourBusiness() || fromSections.length ? `<div class="field full"><label class="price-toggle"><input type="checkbox" id="boq-check" ${fromSections.length ? 'checked' : ''}> ${t('Group items into sections (BOQ)')}</label>${fromSections.length && type === 'Invoice' ? `<div class="bill-sections"><small>${t('Sections to bill now')}</small>${fromSections.map(name => `<label class="trade-check"><input type="checkbox" name="bill-section" value="${esc(name)}" ${!onlySections || onlySections.includes(name) ? 'checked' : ''}> <span>${esc(name)}</span></label>`).join('')}</div>` : ''}</div>` : '';
   // Only a GST-registered business may charge GST on an invoice.
   const gstHint = organization?.gstin ? '' : `<small>${t('Add your GSTIN in Accounts → Business details to charge GST on invoices.')}</small>`;
   showModal(type === 'Invoice' ? t('New invoice') : t('New quotation'), t('Choose a customer, products and GST treatment'), `<div class="form-grid"><div class="field"><label for="docType">${t('Document type')}</label><select id="docType" name="docType"><option value="Quotation" ${type === 'Quotation' ? 'selected' : ''}>${t('Quotation')}</option><option value="Invoice" ${type === 'Invoice' ? 'selected' : ''}>${t('Invoice')}</option></select></div><div class="field"><label for="customerId">${t('Customer *')}</label><select id="customerId" name="customerId" required>${data.customers.some(item => item.id === walkInCustomerId) ? '' : `<option value="${walkInCustomerId}">${t('Walk-in customer')}</option>`}${customerOptions()}</select></div><div class="field"><label for="date">${t('Document date')}</label><input id="date" name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="due">${t('Valid until / due date')}</label><input id="due" name="due" type="date" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"></div>${boqChoice}<div class="field full"><label>${t('Line items')}</label><div id="line-items"><div class="line-item">${lineItem}</div></div><datalist id="boq-sections">${boqSections.map(name => `<option value="${esc(name)}">`).join('')}</datalist><button class="button secondary" id="add-line" type="button">${icons.plus} ${t('Add line item')}</button></div><div class="field full"><label class="price-toggle"><input type="checkbox" name="gst" id="gst-check" ${organization?.gstin ? 'checked' : ''}> ${t('Apply GST at each product’s rate')}</label>${gstHint}</div><div class="field full"><div class="invoice-total" id="sale-total"></div></div></div>`, t('Save document'), async (values, form) => {
@@ -1791,6 +1883,17 @@ document.addEventListener('click', event => {
   if (action === 'save-attendance') saveAttendance(event.target.closest('[data-action]'));
   if (action === 'all-present') markAllPresent();
   if (action === 'new-worker') openWorkerForm();
+  if (action === 'new-project') openProjectForm();
+  if (action === 'new-stage') openStageForm();
+  if (action === 'all-projects') { projectId = ''; renderProjects(); }
+  const projectOpen = event.target.closest('[data-open-project]')?.dataset.openProject;
+  if (projectOpen) { projectId = projectOpen; renderProjects(); }
+  const stageEdit = event.target.closest('[data-edit-stage]')?.dataset.editStage;
+  if (stageEdit) openStageForm((data.stages || []).find(item => item.id === stageEdit), (data.stages || []).find(item => item.id === stageEdit)?.customerId);
+  const stageDelete = event.target.closest('[data-delete-stage]')?.dataset.deleteStage;
+  if (stageDelete) removeStage(stageDelete);
+  const stageBill = event.target.closest('[data-bill-stage]')?.dataset.billStage;
+  if (stageBill) billStage(stageBill);
   const labourTabValue = event.target.closest('[data-labour-tab]')?.dataset.labourTab;
   if (labourTabValue) { labourTab = labourTabValue; renderLabour(); }
   const workerEdit = event.target.closest('[data-edit-worker]')?.dataset.editWorker;
@@ -1862,6 +1965,10 @@ document.addEventListener('click', event => {
   if (catalog) { catalogTab = catalog; renderCatalog(); }
   const catalogTypeKey = event.target.closest('[data-catalog-type]')?.dataset.catalogType;
   if (catalogTypeKey) { catalogType = catalogTypeKey; renderCatalog(); }
+});
+document.addEventListener('change', event => {
+  const stageSelect = event.target.closest('[data-stage-status]');
+  if (stageSelect) setStageStatus(stageSelect.dataset.stageStatus, stageSelect.value, stageSelect);
 });
 document.addEventListener('change', async event => {
   const select = event.target.closest('[data-doc-status]');

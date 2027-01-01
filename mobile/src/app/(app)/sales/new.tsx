@@ -28,7 +28,7 @@ export default function NewDocument() {
   const product = (id: string) => data.products.find(item => item.id === id);
   const newLine = (): Line => ({ productId: '', qty: '1', price: '', discount: '0', section: '' });
   // from=<quotation id>: an invoice with the quotation's customer, items, prices and GST choice.
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { from, section } = useLocalSearchParams<{ from?: string; section?: string }>();
   const quotation = data.documents.find(item => item.id === from);
   const quoted = (quotation?.items || []).filter(item => product(item.productId))
     .map(item => ({ productId: item.productId, qty: String(item.qty), price: String(item.price), discount: String(item.discount || 0), section: item.section || '' }));
@@ -36,7 +36,7 @@ export default function NewDocument() {
   // an invoice can bill some sections now (one stage) and the rest later.
   const quotedSections = [...new Set(quoted.map(line => line.section).filter(Boolean))];
   const [boq, setBoq] = useState(quotedSections.length > 0);
-  const [billing, setBilling] = useState<string[]>(quotedSections);
+  const [billing, setBilling] = useState<string[]>(section && quotedSections.includes(section) ? [section] : quotedSections);
   const offerBoq = quotedSections.length > 0 || (organization?.business_types || []).some(type => labourTrades.includes(type));
   const quotedFor = (sections: string[]) => quoted.filter(line => !line.section || sections.includes(line.section));
   const [type, setType] = useState<SalesDocument['type']>(quotation ? 'Invoice' : 'Quotation');
@@ -45,7 +45,7 @@ export default function NewDocument() {
   const [due, setDue] = useState(plusDays(today(), 14));
   // Only a GST-registered business may charge GST.
   const [gst, setGst] = useState(Boolean(organization?.gstin) && (quotation ? quotation.gst : true));
-  const [lines, setLines] = useState<Line[]>(quoted.length ? quoted : [newLine()]);
+  const [lines, setLines] = useState<Line[]>(() => { const chosen = quotedFor(billing); return chosen.length ? chosen : quoted.length ? quoted : [newLine()]; });
   const toggleBilling = (section: string) => {
     const next = billing.includes(section) ? billing.filter(item => item !== section) : [...billing, section];
     setBilling(next);

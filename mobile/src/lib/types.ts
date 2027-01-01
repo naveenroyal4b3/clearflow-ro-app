@@ -90,11 +90,14 @@ export type WorkspaceData = {
   workers?: Worker[];
   attendance?: Attendance[];
   workerPayments?: WorkerPayment[];
+  // Project stages for each site (builders and contractors).
+  stages?: ProjectStage[];
   feedback: Feedback[];
   accounts: Account[];
 };
 
 export type Delivery = { id: string; customerId: string; productId: string; date: string; qty: number; empties: number; note: string; documentId: string };
+export type ProjectStage = { id: string; customerId: string; name: string; start: string; end: string; status: string; doneOn: string; amount: number; order: number; note: string };
 export type Worker = { id: string; name: string; phone: string; skill: string; dailyWage: number; active: boolean };
 export type Attendance = { id: string; workerId: string; date: string; status: string; wage: number; customerId: string; note: string };
 export type WorkerPayment = { id: string; workerId: string; date: string; amount: number; kind: string; method: string; note: string };
