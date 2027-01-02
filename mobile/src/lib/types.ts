@@ -95,12 +95,21 @@ export type WorkspaceData = {
   // Rooms and bookings (homestays, hotels and lodges).
   rooms?: Room[];
   bookings?: Booking[];
+  // Vehicles, drivers, tour packages and trips (travels, tours and cabs).
+  vehicles?: Vehicle[];
+  drivers?: Driver[];
+  tourPackages?: TourPackage[];
+  trips?: Trip[];
   feedback: Feedback[];
   accounts: Account[];
 };
 
 export type Delivery = { id: string; customerId: string; productId: string; date: string; qty: number; empties: number; note: string; documentId: string };
 export type ProjectStage = { id: string; customerId: string; name: string; start: string; end: string; status: string; doneOn: string; amount: number; order: number; note: string };
+export type Vehicle = { id: string; name: string; regNumber: string; kind: string; seats: number; productId: string; rate: number; status: string; insuranceUntil: string; permitUntil: string; fitnessUntil: string; pollutionUntil: string; note: string; order: number };
+export type Driver = { id: string; name: string; phone: string; licenceNumber: string; licenceUntil: string; bata: number; active: boolean; note: string };
+export type TourPackage = { id: string; name: string; productId: string; price: number; days: number; places: string; includes: string; active: boolean };
+export type Trip = { id: string; customerId: string; billing: string; productId: string; vehicleId: string; driverId: string; packageId: string; start: string; end: string; pickup: string; destination: string; passengers: number; status: string; rate: number; minKm: number; startKm: number | null; endKm: number | null; tolls: number; advance: number; startedAt: string; endedAt: string; invoiceId: string; note: string };
 export type Room = { id: string; name: string; productId: string; rate: number; beds: number; status: string; note: string; order: number };
 export type Booking = { id: string; roomId: string; customerId: string; checkIn: string; checkOut: string; adults: number; children: number; status: string; advance: number; idType: string; idNumber: string; nationality: string; comingFrom: string; goingTo: string; purpose: string; note: string; checkedInAt: string; checkedOutAt: string; invoiceId: string };
 export type Worker = { id: string; name: string; phone: string; skill: string; dailyWage: number; active: boolean };

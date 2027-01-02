@@ -25,6 +25,7 @@ export default function MoreLayout() {
       <Stack.Screen name="deliveries" options={{ title: t('Deliveries') }} />
       <Stack.Screen name="labour" options={{ title: t('Labour') }} />
       <Stack.Screen name="stays" options={{ title: t('Rooms') }} />
+      <Stack.Screen name="travel" options={{ title: t('Trips') }} />
       <Stack.Screen name="projects" options={{ title: t('Projects') }} />
       <Stack.Screen name="businesses" options={{ title: 'Businesses' }} />
       <Stack.Screen name="partners" options={{ title: 'Partners' }} />

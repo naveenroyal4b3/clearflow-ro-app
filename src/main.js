@@ -11,6 +11,7 @@ import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, f
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
 import { projectList, projectProgress, sectionQuotation, stageBar, stageStatuses, stageTemplate, stagesOf } from './projects.js';
+import { billingModes, paperAlerts, sortedVehicles, travelBoard, travelTrades, tripClashes, tripDays, tripBill, tripsInMonth, vehicleKinds, vehiclePapers, vehicleStatuses } from './travel.js';
 import { clashes, dayBoard, guestRegister, idTypes, nationalities, nightsBetween, registerCsv, roomCalendar, roomStatuses, sortedRooms, stayBill, stayTrades } from './stays.js';
 import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
 import { boqSections, documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
@@ -56,13 +57,16 @@ msg('Not started'); msg('Running'); msg('Done');
 // Rooms, bookings and the guest register (stays.js), shown with t().
 msg('Booked'); msg('Checked in'); msg('Checked out'); msg('Cancelled'); msg('Clean'); msg('Dirty'); msg('Maintenance');
 msg('Aadhaar'); msg('Driving licence'); msg('Passport'); msg('Voter ID'); msg('PAN'); msg('Other'); msg('Indian'); msg('Foreign');
+// Trips, vehicles, drivers and tour packages (travel.js), shown with t().
+msg('On trip'); msg('Completed'); msg('Per km'); msg('Per day'); msg('Fixed fare'); msg('Per person'); msg('Available'); msg('Insurance'); msg('Permit'); msg('Fitness'); msg('Pollution (PUC)');
+msg('Hatchback'); msg('Sedan'); msg('SUV'); msg('Tempo traveller'); msg('Mini bus'); msg('Bus'); msg('Auto'); msg('Active'); msg('Inactive');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
 msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), stays: msg('Rooms'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), stays: msg('Rooms'), travel: msg('Trips'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -108,6 +112,8 @@ let projectId = '';
 let stayTab = 'Today';
 let stayStart = '';
 let stayMonth = '';
+let travelTab = 'Today';
+let travelMonth = '';
 let labourDate = '';
 let labourWeek = '';
 let catalogTab = 'All products';
@@ -384,7 +390,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), ...(isStaysBusiness() ? ['stays'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), ...(isStaysBusiness() ? ['stays'] : []), ...(isTravelBusiness() ? ['travel'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -552,6 +558,7 @@ function render() {
   if (view === 'labour') renderLabour();
   if (view === 'projects') renderProjects();
   if (view === 'stays') renderStays();
+  if (view === 'travel') renderTravel();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1210,10 +1217,11 @@ function openMoreMenu() {
     ...(isWaterBusiness() ? [['deliveries', t('Deliveries'), icons.calendar]] : []),
     ...(isLabourBusiness() ? [['projects', t('Projects'), icons.calendar], ['labour', t('Labour'), icons.person]] : []),
     ...(isStaysBusiness() ? [['stays', t('Rooms'), icons.calendar]] : []),
+    ...(isTravelBusiness() ? [['travel', t('Trips'), icons.calendar]] : []),
     ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'projects', 'labour', 'stays', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'projects', 'labour', 'stays', 'travel', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1664,6 +1672,238 @@ function exportRegister() {
   if (!rows.length) return;
   downloadText({ name: `${organization?.name || 'tirufix'} guest register ${month}.csv`, text: `\uFEFF${registerCsv(rows, id => customer(id), roomName)}` });
 }
+// Trips (travels, tours and cabs): today's trips to start and vehicles due back, every trip by
+// month, vehicles with the dates their papers run out, drivers with their licence and bata, and
+// tour packages. Finishing a trip bills it (per km, per day, fixed fare or per person) with the
+// driver bata and tolls as a GST invoice. Owner only.
+const travelTabs = [msg('Today'), msg('Trips'), msg('Vehicles'), msg('Drivers'), msg('Tour packages')];
+const isTravelBusiness = () => (organization?.business_types || []).some(type => travelTrades.includes(type));
+const tripStatusClass = { Booked: 'scheduled', 'On trip': 'pending', Completed: 'paid', Cancelled: 'cancelled' };
+function vehicleName(id) { return id ? (data.vehicles || []).find(item => item.id === id)?.name || t('Removed vehicle') : '—'; }
+function driverName(id) { return id ? (data.drivers || []).find(item => item.id === id)?.name || t('Removed driver') : '—'; }
+function tripRoute(trip) { return `${esc(trip.pickup || '—')} → ${esc(trip.destination || '—')}`; }
+function tripWhen(trip) { const days = tripDays(trip.start, trip.end); return days > 1 ? `${shortDate(trip.start)} – ${shortDate(trip.end)} · ${esc(t('{days} days', { days }))}` : shortDate(trip.start); }
+const serviceProducts = unit => data.products.filter(item => item.category === 'Services').sort((a, b) => Number(b.unit === unit) - Number(a.unit === unit) || a.name.localeCompare(b.name));
+function renderTravel() {
+  const vehicles = data.vehicles || [];
+  const drivers = data.drivers || [];
+  const packages = data.tourPackages || [];
+  const trips = data.trips || [];
+  const today = isoToday();
+  const tabs = `<div class="tabs">${travelTabs.map(tab => `<button class="tab ${travelTab === tab ? 'active' : ''}" data-travel-tab="${tab}">${t(tab)}</button>`).join('')}</div>`;
+  const head = pageHead(t('Travels, tours & cabs'), t('Trips'), t('Trip bookings, vehicles and drivers, tour packages and papers due.'), `<div class="head-actions"><button class="button" data-action="new-trip">${icons.plus} ${t('New trip')}</button></div>`);
+  const tripRow = (trip, action = '') => `<tr><td><strong>${esc(customer(trip.customerId).name)}</strong><div class="muted-cell">${esc(customer(trip.customerId).phone)} · ${esc(t('{count} passengers', { count: trip.passengers }))}</div></td><td>${tripWhen(trip)}<div class="muted-cell">${tripRoute(trip)}</div></td><td>${esc(vehicleName(trip.vehicleId))}<div class="muted-cell">${esc(driverName(trip.driverId))}</div></td><td><span class="status ${tripStatusClass[trip.status] || ''}">${t(trip.status)}</span>${trip.invoiceId ? `<div class="muted-cell">${esc(trip.invoiceId)}</div>` : ''}</td><td><div class="reminder-actions">${action}<button class="button secondary small-button" data-edit-trip="${esc(trip.id)}">${t('Edit')}</button></div></td></tr>`;
+  const list = (title, items, action = () => '') => `<section class="panel table-panel"><div class="panel-head"><div class="panel-title">${title} (${items.length})</div></div>${items.length ? `<div class="table-scroll"><table><tbody>${items.map(trip => tripRow(trip, action(trip))).join('')}</tbody></table></div>` : `<div class="empty">${t('None')}</div>`}</section>`;
+  const papers = until => until ? `<span class="status ${until < today ? 'overdue' : until <= addDays(today, 30) ? 'scheduled' : 'paid'}">${shortDate(until)}</span>` : '—';
+  if (travelTab === 'Vehicles') {
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><button class="button secondary small-button" data-action="new-vehicle">${icons.plus} ${t('Add vehicle')}</button><span class="muted-cell">${t('Enter the date each paper runs out. Papers due within 30 days show on Today.')}</span></div>${vehicles.length ? `<div class="table-scroll"><table><thead><tr><th>${t('Vehicle')}</th><th>${t('Billed as')}</th>${vehiclePapers.map(([, label]) => `<th>${t(label)}</th>`).join('')}<th>${t('Status')}</th><th></th></tr></thead><tbody>${sortedVehicles(vehicles).map(vehicle => `<tr><td><strong>${esc(vehicle.name)}</strong><div class="muted-cell">${esc([vehicle.regNumber, t(vehicle.kind), t('{seats} seats', { seats: vehicle.seats })].filter(Boolean).join(' · '))}</div></td><td>${esc(product(vehicle.productId).name)}<div class="muted-cell">${money(vehicle.rate)}</div></td>${vehiclePapers.map(([key]) => `<td>${papers(vehicle[key])}</td>`).join('')}<td><select class="filter-select" data-vehicle-status="${esc(vehicle.id)}" aria-label="${esc(t('Status of {vehicle}', { vehicle: vehicle.name }))}">${vehicleStatuses.map(status => `<option value="${status}" ${vehicle.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></td><td><button class="button secondary small-button" data-edit-vehicle="${esc(vehicle.id)}">${t('Edit')}</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${t('Add your cars, tempo travellers and buses with the rate per km.')}</div>`}</section>`;
+    return;
+  }
+  if (travelTab === 'Drivers') {
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><button class="button secondary small-button" data-action="new-driver">${icons.plus} ${t('Add driver')}</button></div>${drivers.length ? `<div class="table-scroll"><table><thead><tr><th>${t('Driver')}</th><th>${t('Driving licence')}</th><th>${t('Valid till')}</th><th>${t('Bata per day')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${drivers.map(driver => `<tr><td><strong>${esc(driver.name)}</strong><div class="muted-cell">${esc(driver.phone)}</div></td><td>${esc(driver.licenceNumber || '—')}</td><td>${papers(driver.licenceUntil)}</td><td>${money(driver.bata)}</td><td><span class="status ${driver.active ? 'paid' : 'cancelled'}">${t(driver.active ? 'Active' : 'Inactive')}</span></td><td><button class="button secondary small-button" data-edit-driver="${esc(driver.id)}">${t('Edit')}</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${t('Add your drivers with their licence and daily bata.')}</div>`}</section>`;
+    return;
+  }
+  if (travelTab === 'Tour packages') {
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><button class="button secondary small-button" data-action="new-package">${icons.plus} ${t('Add tour package')}</button></div>${packages.length ? `<div class="table-scroll"><table><thead><tr><th>${t('Tour package')}</th><th>${t('Days')}</th><th>${t('Price per person')}</th><th>${t('Places')}</th><th></th></tr></thead><tbody>${packages.map(item => `<tr><td><strong>${esc(item.name)}</strong>${item.active ? '' : ` <span class="status cancelled">${t('Inactive')}</span>`}<div class="muted-cell">${esc(item.includes)}</div></td><td>${item.days}</td><td>${money(item.price)}</td><td>${esc(item.places || '—')}</td><td><div class="reminder-actions">${item.active ? `<button class="button small-button" data-book-package="${esc(item.id)}">${t('Book')}</button>` : ''}<button class="button secondary small-button" data-edit-package="${esc(item.id)}">${t('Edit')}</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${t('Add tour packages with the places covered and the price per person.')}</div>`}</section>`;
+    return;
+  }
+  if (travelTab === 'Trips') {
+    const month = travelMonth || today.slice(0, 7);
+    const rows = tripsInMonth(trips, month);
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><label>${t('Month')} <input type="month" id="travel-month" value="${esc(month)}"></label><span class="muted-cell">${esc(t('{count} trips', { count: rows.filter(trip => trip.status !== 'Cancelled').length }))}</span></div>${rows.length ? `<div class="table-scroll"><table><thead><tr><th>${t('Customer')}</th><th>${t('Trip')}</th><th>${t('Vehicle / driver')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${rows.map(trip => tripRow(trip)).join('')}</tbody></table></div>` : `<div class="empty">${t('No trips this month.')}</div>`}</section>`;
+    return;
+  }
+  const board = travelBoard(vehicles, trips, today);
+  const alerts = paperAlerts(vehicles, drivers, today);
+  page.innerHTML = `${head}<section class="panel table-panel">${tabs}</section><section class="metrics">${metric(t('Vehicles free today'), `${board.free.length}/${vehicles.length}`, board.free.map(item => item.name).join(', ') || t('None'), icons.calendar)}${metric(t('On the road'), String(board.onTrip.length), t('Trips started'), icons.person)}${metric(t('To start'), String(board.toStart.length), t('Trips booked for today'), icons.calendar)}${metric(t('Papers due'), String(alerts.length), alerts.length ? t('In the next 30 days or expired') : t('All papers up to date'), icons.invoice)}</section>${list(t('Due back'), board.dueBack, trip => `<button class="button small-button" data-finish-trip="${esc(trip.id)}">${t('Finish & bill')}</button>`)}${list(t('To start'), board.toStart, trip => `<button class="button small-button" data-start-trip="${esc(trip.id)}">${t('Start trip')}</button>`)}${list(t('On the road'), board.onTrip.filter(trip => !board.dueBack.includes(trip)), trip => `<button class="button secondary small-button" data-finish-trip="${esc(trip.id)}">${t('Finish & bill')}</button>`)}${list(t('Coming up'), board.upcoming.slice(0, 20))}${alerts.length ? `<section class="panel table-panel"><div class="panel-head"><div class="panel-title">${t('Papers and licences due')}</div></div><div class="table-scroll"><table><tbody>${alerts.map(item => `<tr><td><strong>${esc(item.name)}</strong></td><td>${t(item.paper)}</td><td><span class="status ${item.expired ? 'overdue' : 'scheduled'}">${esc(item.expired ? t('Expired {date}', { date: shortDate(item.until) }) : t('Due {date}', { date: shortDate(item.until) }))}</span></td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+}
+function openVehicleForm(vehicle = null) {
+  if (planBlocked()) return;
+  const tariffs = serviceProducts('Km');
+  if (!tariffs.length) { toast(t('Add a per km product first, for example "Outstation trip - sedan (per km)" from the ready-made list.')); return; }
+  const item = vehicle || { name: '', regNumber: '', kind: 'Sedan', seats: 4, productId: tariffs[0].id, rate: price(tariffs[0]), status: 'Available', insuranceUntil: '', permitUntil: '', fitnessUntil: '', pollutionUntil: '', note: '', order: (data.vehicles || []).length + 1 };
+  const used = vehicle && (data.trips || []).some(trip => trip.vehicleId === vehicle.id);
+  showModal(vehicle ? t('Edit vehicle') : t('Add vehicle'), t('Km trips are billed with the vehicle’s product at its rate per km.'), `<div class="form-grid"><div class="field"><label for="vehicle-name">${t('Vehicle name *')}</label><input id="vehicle-name" name="name" required maxlength="60" value="${esc(item.name)}" placeholder="${esc(t('e.g. Innova white'))}"></div><div class="field"><label for="vehicle-reg">${t('Registration number')}</label><input id="vehicle-reg" name="regNumber" maxlength="20" value="${esc(item.regNumber)}" placeholder="AP 03 AB 1234"></div><div class="field"><label for="vehicle-kind">${t('Type')}</label><select id="vehicle-kind" name="kind">${vehicleKinds.map(kind => `<option value="${kind}" ${item.kind === kind ? 'selected' : ''}>${t(kind)}</option>`).join('')}</select></div><div class="field"><label for="vehicle-seats">${t('Seats')}</label><input id="vehicle-seats" name="seats" type="number" min="1" max="80" step="1" value="${esc(String(item.seats))}"></div><div class="field"><label for="vehicle-product">${t('Billed as *')}</label><select id="vehicle-product" name="productId">${tariffs.map(entry => `<option value="${esc(entry.id)}" data-price="${price(entry)}" ${entry.id === item.productId ? 'selected' : ''}>${esc(entry.name)}</option>`).join('')}</select></div><div class="field"><label for="vehicle-rate">${t('Rate per km (₹) *')}</label><input id="vehicle-rate" name="rate" type="number" min="0" step="any" required value="${esc(String(item.rate))}"></div>${vehiclePapers.map(([key, label]) => `<div class="field"><label for="vehicle-${key}">${esc(t('{paper} valid till', { paper: t(label) }))}</label><input id="vehicle-${key}" name="${key}" type="date" value="${esc(item[key] || '')}"></div>`).join('')}<div class="field"><label for="vehicle-status">${t('Status')}</label><select id="vehicle-status" name="status">${vehicleStatuses.map(status => `<option value="${status}" ${item.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></div><div class="field"><label for="vehicle-order">${t('Order')}</label><input id="vehicle-order" name="order" type="number" step="1" value="${esc(String(item.order))}"></div><div class="field full"><label for="vehicle-note">${t('Note')}</label><input id="vehicle-note" name="note" maxlength="200" value="${esc(item.note)}" placeholder="${esc(t('e.g. AC, carrier on top'))}"></div>${vehicle && !used ? `<div class="field full"><button class="button secondary danger-text" type="button" data-delete-vehicle="${esc(vehicle.id)}">${t('Delete vehicle')}</button></div>` : ''}</div>`, t('Save vehicle'), async values => {
+    const name = String(values.get('name') || '').trim();
+    if (!name) throw new Error(t('Enter the vehicle name.'));
+    await save('vehicles', [{ id: vehicle?.id || newId('VH'), name, regNumber: String(values.get('regNumber') || ''), kind: String(values.get('kind')), seats: Number(values.get('seats')) || 1, productId: String(values.get('productId')), rate: Number(values.get('rate')) || 0, status: String(values.get('status')), insuranceUntil: String(values.get('insuranceUntil') || ''), permitUntil: String(values.get('permitUntil') || ''), fitnessUntil: String(values.get('fitnessUntil') || ''), pollutionUntil: String(values.get('pollutionUntil') || ''), note: String(values.get('note') || ''), order: Number(values.get('order')) || 0 }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Vehicle saved'));
+  });
+  const modal = document.getElementById('modal-root');
+  if (!vehicle) modal.querySelector('#vehicle-product').addEventListener('change', event => { modal.querySelector('#vehicle-rate').value = event.target.selectedOptions[0].dataset.price || '0'; });
+}
+function openDriverForm(driver = null) {
+  if (planBlocked()) return;
+  const item = driver || { name: '', phone: '', licenceNumber: '', licenceUntil: '', bata: 0, active: true, note: '' };
+  const used = driver && (data.trips || []).some(trip => trip.driverId === driver.id);
+  showModal(driver ? t('Edit driver') : t('Add driver'), t('The bata per day is added to the trip bill for each day of the trip.'), `<div class="form-grid"><div class="field"><label for="driver-name">${t('Driver name *')}</label><input id="driver-name" name="name" required maxlength="120" value="${esc(item.name)}"></div><div class="field"><label for="driver-phone">${t('Phone number')}</label><input id="driver-phone" name="phone" type="tel" inputmode="tel" maxlength="18" value="${esc(item.phone)}"></div><div class="field"><label for="driver-licence">${t('Driving licence number')}</label><input id="driver-licence" name="licenceNumber" maxlength="30" autocomplete="off" value="${esc(item.licenceNumber)}"></div><div class="field"><label for="driver-until">${t('Licence valid till')}</label><input id="driver-until" name="licenceUntil" type="date" value="${esc(item.licenceUntil)}"></div><div class="field"><label for="driver-bata">${t('Bata per day (₹)')}</label><input id="driver-bata" name="bata" type="number" min="0" step="any" value="${esc(String(item.bata || ''))}"></div><div class="field"><label class="price-toggle"><input type="checkbox" name="active" ${item.active ? 'checked' : ''}> ${t('Active')}</label></div><div class="field full"><label for="driver-note">${t('Note')}</label><input id="driver-note" name="note" maxlength="200" value="${esc(item.note)}"></div>${driver && !used ? `<div class="field full"><button class="button secondary danger-text" type="button" data-delete-driver="${esc(driver.id)}">${t('Delete driver')}</button></div>` : ''}</div>`, t('Save driver'), async values => {
+    const name = String(values.get('name') || '').trim();
+    if (!name) throw new Error(t('Enter the driver’s name.'));
+    const rawPhone = String(values.get('phone') || '').trim();
+    const phone = rawPhone ? validPhone(rawPhone) : '';
+    if (rawPhone && !phone) throw new Error(t('Enter a valid mobile number and country code.'));
+    await save('drivers', [{ id: driver?.id || newId('DR'), name, phone, licenceNumber: String(values.get('licenceNumber') || ''), licenceUntil: String(values.get('licenceUntil') || ''), bata: Number(values.get('bata')) || 0, active: values.has('active'), note: String(values.get('note') || '') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Driver saved'));
+  });
+}
+function openPackageForm(item = null) {
+  if (planBlocked()) return;
+  const tariffs = serviceProducts('Person');
+  if (!tariffs.length) { toast(t('Add a tour product first, for example "Tour package (per person)" from the ready-made list.')); return; }
+  const value = item || { name: '', productId: tariffs[0].id, price: price(tariffs[0]), days: 1, places: '', includes: '', active: true };
+  const used = item && (data.trips || []).some(trip => trip.packageId === item.id);
+  showModal(item ? t('Edit tour package') : t('Add tour package'), t('Booking a package bills the price for each person.'), `<div class="form-grid"><div class="field full"><label for="package-name">${t('Package name *')}</label><input id="package-name" name="name" required maxlength="120" value="${esc(value.name)}" placeholder="${esc(t('e.g. Tirumala darshan 1 day'))}"></div><div class="field"><label for="package-product">${t('Billed as *')}</label><select id="package-product" name="productId">${tariffs.map(entry => `<option value="${esc(entry.id)}" data-price="${price(entry)}" ${entry.id === value.productId ? 'selected' : ''}>${esc(entry.name)}</option>`).join('')}</select></div><div class="field"><label for="package-price">${t('Price per person (₹) *')}</label><input id="package-price" name="price" type="number" min="0" step="any" required value="${esc(String(value.price))}"></div><div class="field"><label for="package-days">${t('Days')}</label><input id="package-days" name="days" type="number" min="1" max="60" step="1" value="${esc(String(value.days))}"></div><div class="field"><label class="price-toggle"><input type="checkbox" name="active" ${value.active ? 'checked' : ''}> ${t('Active')}</label></div><div class="field full"><label for="package-places">${t('Places covered')}</label><textarea id="package-places" name="places" maxlength="500" rows="2">${esc(value.places)}</textarea></div><div class="field full"><label for="package-includes">${t('Includes')}</label><textarea id="package-includes" name="includes" maxlength="500" rows="2" placeholder="${esc(t('e.g. AC vehicle, breakfast, guide'))}">${esc(value.includes)}</textarea></div>${item && !used ? `<div class="field full"><button class="button secondary danger-text" type="button" data-delete-package="${esc(item.id)}">${t('Delete tour package')}</button></div>` : ''}</div>`, t('Save tour package'), async values => {
+    const name = String(values.get('name') || '').trim();
+    if (!name) throw new Error(t('Enter the package name.'));
+    await save('packages', [{ id: item?.id || newId('TP'), name, productId: String(values.get('productId')), price: Number(values.get('price')) || 0, days: Number(values.get('days')) || 1, places: String(values.get('places') || ''), includes: String(values.get('includes') || ''), active: values.has('active') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Tour package saved'));
+  });
+  const modal = document.getElementById('modal-root');
+  if (!item) modal.querySelector('#package-product').addEventListener('change', event => { modal.querySelector('#package-price').value = event.target.selectedOptions[0].dataset.price || '0'; });
+}
+async function removeTravelRecord(table, id, question, done) {
+  if (planBlocked() || !confirm(question)) return;
+  try { await deleteLabourRecord(supabaseClient, profile.organization_id, table, id); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(done); }
+  catch (error) { toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+async function setVehicleStatus(id, status, select) {
+  const vehicle = (data.vehicles || []).find(item => item.id === id);
+  if (!vehicle) return;
+  if (planBlocked()) { if (select) select.value = vehicle.status; return; }
+  try { await save('vehicles', [{ ...vehicle, status }]); data = await loadWorkspace(supabaseClient, profile); render(); toast(t('{vehicle} marked {status}', { vehicle: vehicle.name, status: t(status).toLowerCase() })); }
+  catch (error) { if (select) select.value = vehicle.status; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+function openTripForm(trip = null, preset = {}) {
+  if (planBlocked()) return;
+  const today = isoToday();
+  const vehicles = sortedVehicles(data.vehicles || []);
+  const drivers = (data.drivers || []).filter(item => item.active || item.id === trip?.driverId);
+  const packages = (data.tourPackages || []).filter(item => item.active || item.id === trip?.packageId);
+  const chosenPackage = packages.find(item => item.id === preset.packageId);
+  const firstVehicle = vehicles.find(item => item.status === 'Available') || vehicles[0];
+  const services = serviceProducts(chosenPackage ? 'Person' : 'Km');
+  if (!services.length) { toast(t('Add a per km product first, for example "Outstation trip - sedan (per km)" from the ready-made list.')); return; }
+  const item = trip || (chosenPackage
+    ? { customerId: '', billing: 'Per person', productId: chosenPackage.productId, vehicleId: '', driverId: '', packageId: chosenPackage.id, start: today, end: addDays(today, chosenPackage.days - 1), pickup: '', destination: chosenPackage.name, passengers: 2, rate: chosenPackage.price, minKm: 0, advance: 0, note: '' }
+    : { customerId: '', billing: 'Per km', productId: firstVehicle?.productId || services[0].id, vehicleId: firstVehicle?.id || '', driverId: '', packageId: '', start: today, end: today, pickup: '', destination: '', passengers: 1, rate: firstVehicle?.rate ?? price(services[0]), minKm: 0, advance: 0, note: '' });
+  const closed = trip && (trip.status === 'Completed' || trip.status === 'Cancelled');
+  const people = data.customers.filter(entry => entry.id !== walkInCustomerId);
+  const customerField = trip ? `<div class="field full"><label>${t('Customer')}</label><input value="${esc(`${customer(trip.customerId).name} · ${customer(trip.customerId).phone}`)}" disabled></div>` : `<div class="field full"><label for="trip-customer">${t('Customer *')}</label><select id="trip-customer" name="customerId"><option value="">${t('New customer (enter below)')}</option>${people.map(entry => `<option value="${esc(entry.id)}">${esc(entry.name)} · ${esc(entry.phone)}</option>`).join('')}</select></div><div class="field new-guest"><label for="trip-name">${t('Customer name')}</label><input id="trip-name" name="customerName" maxlength="160"></div><div class="field new-guest"><label for="trip-phone">${t('Phone number')}</label><input id="trip-phone" name="customerPhone" type="tel" inputmode="tel" maxlength="18"></div>`;
+  const option = (value, label, selected, extra = '') => `<option value="${esc(value)}" ${selected ? 'selected' : ''} ${extra}>${esc(label)}</option>`;
+  const actions = trip && !closed ? `<div class="field full reminder-actions">${trip.status === 'Booked' ? `<button class="button secondary" type="button" data-start-trip="${esc(trip.id)}">${t('Start trip')}</button>` : `<button class="button secondary" type="button" data-finish-trip="${esc(trip.id)}">${t('Finish & bill')}</button>`}${trip.status === 'Booked' ? `<button class="button secondary danger-text" type="button" data-cancel-trip="${esc(trip.id)}">${t('Cancel trip')}</button>` : ''}</div>` : '';
+  showModal(trip ? t('Trip') : t('New trip'), trip ? t(trip.status) : t('Book a cab, a tour or a vehicle on hire. Start it when it leaves.'), `<div class="form-grid">${customerField}<div class="field"><label for="trip-billing">${t('Charge')}</label><select id="trip-billing" name="billing">${billingModes.map(mode => option(mode, t(mode), item.billing === mode)).join('')}</select></div><div class="field" data-for-billing="Per person"><label for="trip-package">${t('Tour package')}</label><select id="trip-package" name="packageId"><option value="">—</option>${packages.map(entry => option(entry.id, `${entry.name} · ${money(entry.price)}`, entry.id === item.packageId, `data-product="${esc(entry.productId)}" data-price="${entry.price}" data-days="${entry.days}"`)).join('')}</select></div><div class="field"><label for="trip-product">${t('Billed as *')}</label><select id="trip-product" name="productId">${data.products.filter(entry => entry.category === 'Services').map(entry => option(entry.id, entry.name, entry.id === item.productId, `data-price="${price(entry)}"`)).join('')}</select></div><div class="field"><label for="trip-rate">${t('Rate (₹) *')}</label><input id="trip-rate" name="rate" type="number" min="0" step="any" required value="${esc(String(item.rate))}"><small>${t('Per km, per day, the whole fare or per person.')}</small></div><div class="field" data-for-billing="Per km"><label for="trip-min">${t('Minimum km a day')}</label><input id="trip-min" name="minKm" type="number" min="0" max="2000" step="1" value="${esc(String(item.minKm || ''))}" placeholder="${esc(t('e.g. 250 for outstation'))}"></div><div class="field"><label for="trip-vehicle">${t('Vehicle')}</label><select id="trip-vehicle" name="vehicleId"><option value="">—</option>${vehicles.map(entry => option(entry.id, `${entry.name}${entry.regNumber ? ` · ${entry.regNumber}` : ''}${entry.status === 'Maintenance' ? ` · ${t('Maintenance')}` : ''}`, entry.id === item.vehicleId, `data-product="${esc(entry.productId)}" data-price="${entry.rate}"`)).join('')}</select></div><div class="field"><label for="trip-driver">${t('Driver')}</label><select id="trip-driver" name="driverId"><option value="">—</option>${drivers.map(entry => option(entry.id, entry.name, entry.id === item.driverId)).join('')}</select></div><div class="field"><label for="trip-start">${t('Start date *')}</label><input id="trip-start" name="start" type="date" required value="${esc(item.start)}"></div><div class="field"><label for="trip-end">${t('End date *')}</label><input id="trip-end" name="end" type="date" required value="${esc(item.end)}"></div><div class="field"><label for="trip-pickup">${t('Pickup')}</label><input id="trip-pickup" name="pickup" maxlength="200" value="${esc(item.pickup)}"></div><div class="field"><label for="trip-destination">${t('Destination')}</label><input id="trip-destination" name="destination" maxlength="200" value="${esc(item.destination)}"></div><div class="field"><label for="trip-passengers">${t('Passengers')}</label><input id="trip-passengers" name="passengers" type="number" min="1" max="500" step="1" value="${esc(String(item.passengers))}"></div><div class="field"><label for="trip-advance">${t('Advance paid (₹)')}</label><input id="trip-advance" name="advance" type="number" min="0" step="any" value="${esc(String(item.advance || ''))}"></div><div class="field full"><label for="trip-note">${t('Note')}</label><input id="trip-note" name="note" maxlength="200" value="${esc(item.note || '')}"></div>${actions}${trip?.invoiceId ? `<div class="field full"><small>${esc(t('Billed on invoice {id}', { id: trip.invoiceId }))}</small></div>` : ''}</div>`, t('Save trip'), async values => {
+    const start = String(values.get('start'));
+    const end = String(values.get('end'));
+    if (!start || !end || end < start) throw new Error(t('The end date cannot be before the start date.'));
+    const vehicleId = String(values.get('vehicleId') || '');
+    const driverId = String(values.get('driverId') || '');
+    if (!closed) {
+      const clash = tripClashes(data.trips || [], { vehicleId, driverId, start, end }, trip?.id);
+      if (clash.vehicle.length) throw new Error(t('{vehicle} is already on another trip on these days.', { vehicle: vehicleName(vehicleId) }));
+      if (clash.driver.length) throw new Error(t('{driver} is already on another trip on these days.', { driver: driverName(driverId) }));
+    }
+    let customerId = trip?.customerId || String(values.get('customerId') || '');
+    if (!customerId) {
+      const name = String(values.get('customerName') || '').trim();
+      const phone = validPhone(String(values.get('customerPhone') || ''));
+      if (!name) throw new Error(t('Choose a customer or enter the new customer’s name.'));
+      if (!phone) throw new Error(t('Enter a valid mobile number and country code.'));
+      customerId = newId('C');
+      const person = { id: customerId, name, phone, email: '', address: '', type: 'Residential', installed: '', purifier: '', notes: '', gstin: '', state: '' };
+      await save('customers', [person]);
+      data.customers.unshift(person);
+    }
+    const billing = String(values.get('billing'));
+    await save('trips', [{ ...(trip || { startKm: null, endKm: null, tolls: 0, startedAt: '', endedAt: '', invoiceId: '' }), id: trip?.id || newId('TR'), customerId, billing, productId: String(values.get('productId')), vehicleId, driverId, packageId: billing === 'Per person' ? String(values.get('packageId') || '') : '', start, end, pickup: String(values.get('pickup') || ''), destination: String(values.get('destination') || ''), passengers: Number(values.get('passengers')) || 1, status: trip?.status || 'Booked', rate: Number(values.get('rate')) || 0, minKm: billing === 'Per km' ? Number(values.get('minKm')) || 0 : 0, advance: Number(values.get('advance')) || 0, note: String(values.get('note') || '') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Trip saved'));
+  });
+  const modal = document.getElementById('modal-root');
+  const field = selector => modal.querySelector(selector);
+  const showFor = () => modal.querySelectorAll('[data-for-billing]').forEach(element => { element.hidden = element.dataset.forBilling !== field('#trip-billing').value; });
+  field('#trip-billing').addEventListener('change', showFor);
+  showFor();
+  field('#trip-vehicle').addEventListener('change', event => {
+    const chosen = event.target.selectedOptions[0];
+    if (field('#trip-billing').value !== 'Per km' || !chosen.dataset.product) return;
+    field('#trip-product').value = chosen.dataset.product;
+    field('#trip-rate').value = chosen.dataset.price || '0';
+  });
+  field('#trip-package').addEventListener('change', event => {
+    const chosen = event.target.selectedOptions[0];
+    if (!chosen.dataset.product) return;
+    field('#trip-product').value = chosen.dataset.product;
+    field('#trip-rate').value = chosen.dataset.price || '0';
+    field('#trip-end').value = addDays(field('#trip-start').value, Number(chosen.dataset.days || 1) - 1);
+    field('#trip-destination').value ||= chosen.textContent.split(' · ')[0];
+  });
+  field('#trip-product').addEventListener('change', event => { field('#trip-rate').value = event.target.selectedOptions[0].dataset.price || '0'; });
+  field('#trip-start').addEventListener('change', event => { if (field('#trip-end').value < event.target.value) field('#trip-end').value = event.target.value; });
+  const customerSelect = field('#trip-customer');
+  if (customerSelect) {
+    const toggle = () => modal.querySelectorAll('.new-guest').forEach(element => { element.hidden = Boolean(customerSelect.value); });
+    customerSelect.addEventListener('change', toggle);
+    toggle();
+  }
+}
+function openStartTrip(id) {
+  const trip = (data.trips || []).find(item => item.id === id);
+  if (!trip || planBlocked()) return;
+  showModal(t('Start trip'), `${customer(trip.customerId).name} · ${vehicleName(trip.vehicleId)} · ${driverName(trip.driverId)}`, `<div class="form-grid"><div class="field"><label for="start-km">${t('Start km (meter reading)')}</label><input id="start-km" name="startKm" type="number" min="0" step="1" value="${esc(String(trip.startKm ?? ''))}"></div></div>`, t('Start trip'), async values => {
+    const raw = String(values.get('startKm') || '').trim();
+    if (trip.billing === 'Per km' && !raw) throw new Error(t('Enter the meter reading when the vehicle leaves.'));
+    await save('trips', [{ ...trip, status: 'On trip', startKm: raw ? Number(raw) : null, startedAt: new Date().toISOString() }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Trip started'));
+  });
+}
+async function cancelTrip(id) {
+  const trip = (data.trips || []).find(item => item.id === id);
+  if (!trip || planBlocked() || !confirm(t('Cancel this trip? The vehicle and driver become free for these days.'))) return;
+  try { await save('trips', [{ ...trip, status: 'Cancelled' }]); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(t('Trip cancelled')); }
+  catch (error) { toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+function openFinishTrip(id) {
+  const trip = (data.trips || []).find(item => item.id === id);
+  if (!trip || planBlocked()) return;
+  const today = isoToday();
+  const driver = (data.drivers || []).find(item => item.id === trip.driverId);
+  const services = data.products.filter(item => item.category === 'Services');
+  const bataProduct = services.find(item => /bata/i.test(item.name));
+  const tollProduct = services.find(item => /toll/i.test(item.name));
+  const productSelect = (name, chosen) => `<select id="finish-${name}" name="${name}"><option value="">—</option>${services.map(item => `<option value="${esc(item.id)}" ${item.id === chosen ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select>`;
+  const extras = data.products.filter(item => item.id !== trip.productId);
+  const extraRow = index => `<div class="field"><label for="extra-${index}">${t('Extra charge')}</label><select id="extra-${index}" name="extra-${index}"><option value="">—</option>${extras.map(item => `<option value="${esc(item.id)}">${esc(item.name)} · ${money(price(item))}</option>`).join('')}</select></div><div class="field"><label for="extra-qty-${index}">${t('Qty')}</label><input id="extra-qty-${index}" name="extra-qty-${index}" type="number" min="0" step="any" value="1"></div>`;
+  const km = trip.billing === 'Per km';
+  const ending = today >= trip.start ? today : trip.end;
+  showModal(t('Finish & bill'), `${customer(trip.customerId).name} · ${product(trip.productId).name} · ${money(trip.rate)} ${t(trip.billing).toLowerCase()}`, `<div class="form-grid"><div class="field"><label for="finish-end">${t('End date')}</label><input id="finish-end" name="end" type="date" min="${esc(trip.start)}" value="${esc(ending)}"></div>${km ? `<div class="field"><label for="finish-start-km">${t('Start km')}</label><input id="finish-start-km" name="startKm" type="number" min="0" step="1" value="${esc(String(trip.startKm ?? ''))}"></div><div class="field"><label for="finish-end-km">${t('End km')}</label><input id="finish-end-km" name="endKm" type="number" min="0" step="1" value="${esc(String(trip.endKm ?? ''))}"><small>${trip.minKm ? esc(t('At least {km} km a day is billed.', { km: trip.minKm })) : ''}</small></div>` : ''}<div class="field"><label for="finish-bata">${t('Driver bata per day (₹)')}</label><input id="finish-bata" name="bata" type="number" min="0" step="any" value="${esc(String(driver?.bata || ''))}"></div><div class="field"><label for="finish-bataProduct">${t('Bata billed as')}</label>${productSelect('bataProduct', bataProduct?.id)}</div><div class="field"><label for="finish-tolls">${t('Tolls and parking (₹)')}</label><input id="finish-tolls" name="tolls" type="number" min="0" step="any" value="${esc(String(trip.tolls || ''))}"></div><div class="field"><label for="finish-tollProduct">${t('Tolls billed as')}</label>${productSelect('tollProduct', tollProduct?.id)}</div>${[0, 1].map(extraRow).join('')}<div class="field"><label for="finish-method">${t('Advance paid by')}</label><select id="finish-method" name="method">${paymentMethods.map(method => `<option value="${method}">${t(method)}</option>`).join('')}</select><small>${trip.advance ? esc(t('The advance of {amount} is recorded as a payment on the invoice.', { amount: money(trip.advance) })) : esc(t('No advance was paid.'))}</small></div><div class="field"><label class="price-toggle"><input type="checkbox" name="gst" ${organization?.gstin ? 'checked' : 'disabled'}> ${t('Apply GST at each product’s rate')}</label></div></div>`, t('Make invoice'), async values => {
+    const end = String(values.get('end'));
+    if (!end || end < trip.start) throw new Error(t('The end date cannot be before the start date.'));
+    const number = key => { const raw = String(values.get(key) ?? '').trim(); return raw === '' ? null : Number(raw); };
+    const done = { ...trip, end, startKm: km ? number('startKm') : trip.startKm, endKm: km ? number('endKm') : trip.endKm, tolls: Number(values.get('tolls')) || 0 };
+    if (km && (done.startKm === null || done.endKm === null) && !done.minKm) throw new Error(t('Enter the start and end km.'));
+    if (km && done.startKm !== null && done.endKm !== null && done.endKm < done.startKm) throw new Error(t('The end km cannot be less than the start km.'));
+    const bata = Number(values.get('bata')) || 0;
+    const bataProductId = String(values.get('bataProduct') || '');
+    const tollProductId = String(values.get('tollProduct') || '');
+    if (bata > 0 && !bataProductId) throw new Error(t('Choose the product the driver bata is billed as.'));
+    if (done.tolls > 0 && !tollProductId) throw new Error(t('Choose the product the tolls are billed as.'));
+    const chosen = [0, 1].map(index => ({ productId: String(values.get(`extra-${index}`) || ''), qty: Number(values.get(`extra-qty-${index}`)) || 0 })).filter(item => item.productId).map(item => ({ ...item, price: price(product(item.productId)) }));
+    const items = tripBill(done, { bataProductId, bata, tollProductId, extras: chosen });
+    const gst = values.has('gst');
+    const invoiceId = await createSalesDocument(supabaseClient, { type: 'Invoice', customerId: trip.customerId, date: today, due: today, items, gst });
+    if (trip.advance > 0 && invoiceId) {
+      const total = taxBreakup(items.map(item => ({ ...item, gst: product(item.productId).gst })), { gstEnabled: gst }).total;
+      await recordPayment(supabaseClient, { id: newId('PAY'), documentId: invoiceId, amount: Math.min(trip.advance, total), date: today, method: String(values.get('method')), note: t('Advance for the trip'), settles: trip.advance >= total - 0.5 });
+    }
+    await save('trips', [{ ...done, status: 'Completed', endedAt: new Date().toISOString(), invoiceId: String(invoiceId || '') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Invoice {id} made for the trip.', { id: invoiceId || '' }));
+  });
+}
 // Labour (builders, interior, exterior and painting contractors): who worked each day and at which
 // site, the weekly pay sheet, and the workers with their daily wage. Owner only.
 const labourTabs = [msg('Attendance'), msg('Pay sheet'), msg('Workers')];
@@ -2069,6 +2309,34 @@ document.addEventListener('click', event => {
   if (action === 'new-room') openRoomForm();
   if (action === 'new-booking') openBookingForm();
   if (action === 'export-register') exportRegister();
+  if (action === 'new-trip') openTripForm();
+  if (action === 'new-vehicle') openVehicleForm();
+  if (action === 'new-driver') openDriverForm();
+  if (action === 'new-package') openPackageForm();
+  const travelTabValue = event.target.closest('[data-travel-tab]')?.dataset.travelTab;
+  if (travelTabValue) { travelTab = travelTabValue; renderTravel(); }
+  const tripEdit = event.target.closest('[data-edit-trip]')?.dataset.editTrip;
+  if (tripEdit) openTripForm((data.trips || []).find(item => item.id === tripEdit));
+  const tripStart = event.target.closest('[data-start-trip]')?.dataset.startTrip;
+  if (tripStart) openStartTrip(tripStart);
+  const tripFinish = event.target.closest('[data-finish-trip]')?.dataset.finishTrip;
+  if (tripFinish) openFinishTrip(tripFinish);
+  const tripCancel = event.target.closest('[data-cancel-trip]')?.dataset.cancelTrip;
+  if (tripCancel) cancelTrip(tripCancel);
+  const packageBook = event.target.closest('[data-book-package]')?.dataset.bookPackage;
+  if (packageBook) openTripForm(null, { packageId: packageBook });
+  const vehicleEdit = event.target.closest('[data-edit-vehicle]')?.dataset.editVehicle;
+  if (vehicleEdit) openVehicleForm((data.vehicles || []).find(item => item.id === vehicleEdit));
+  const driverEdit = event.target.closest('[data-edit-driver]')?.dataset.editDriver;
+  if (driverEdit) openDriverForm((data.drivers || []).find(item => item.id === driverEdit));
+  const packageEdit = event.target.closest('[data-edit-package]')?.dataset.editPackage;
+  if (packageEdit) openPackageForm((data.tourPackages || []).find(item => item.id === packageEdit));
+  const vehicleDelete = event.target.closest('[data-delete-vehicle]')?.dataset.deleteVehicle;
+  if (vehicleDelete) removeTravelRecord('vehicles', vehicleDelete, t('Delete this vehicle?'), t('Vehicle deleted'));
+  const driverDelete = event.target.closest('[data-delete-driver]')?.dataset.deleteDriver;
+  if (driverDelete) removeTravelRecord('drivers', driverDelete, t('Delete this driver?'), t('Driver deleted'));
+  const packageDelete = event.target.closest('[data-delete-package]')?.dataset.deletePackage;
+  if (packageDelete) removeTravelRecord('tour_packages', packageDelete, t('Delete this tour package?'), t('Tour package deleted'));
   const stayTabValue = event.target.closest('[data-stay-tab]')?.dataset.stayTab;
   if (stayTabValue) { stayTab = stayTabValue; renderStays(); }
   const stayWeek = event.target.closest('[data-stay-week]')?.dataset.stayWeek;
@@ -2167,6 +2435,9 @@ document.addEventListener('change', event => {
   const roomSelect = event.target.closest('[data-room-status]');
   if (roomSelect) setRoomStatus(roomSelect.dataset.roomStatus, roomSelect.value, roomSelect);
   if (event.target.id === 'stay-month') { stayMonth = event.target.value; renderStays(); }
+  if (event.target.id === 'travel-month') { travelMonth = event.target.value; renderTravel(); }
+  const vehicleSelect = event.target.closest('[data-vehicle-status]');
+  if (vehicleSelect) setVehicleStatus(vehicleSelect.dataset.vehicleStatus, vehicleSelect.value, vehicleSelect);
 });
 document.addEventListener('change', async event => {
   const select = event.target.closest('[data-doc-status]');
