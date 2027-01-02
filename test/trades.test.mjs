@@ -24,8 +24,15 @@ test('each type sees its own items, not other trades', () => {
   // Home purifier models are for appliance dealers, not water plants.
   assert.ok(!names('water').some(name => /^Kent Grand/.test(name)));
   assert.ok(names('construction').includes('Mason labour (per day)'));
-  // Services that name no trade fit every one, except stays and travel.
-  for (const [key] of trades) assert.equal(names(key).includes('Site visit / inspection charges'), key !== 'stays' && key !== 'travel', key);
+  // Services that name no trade fit every one, except shops, restaurants, salons, stays and travel.
+  const counter = ['stays', 'travel', 'food', 'salon', 'stationery', 'cyber', 'electronics', 'hardware'];
+  for (const [key] of trades) assert.equal(names(key).includes('Site visit / inspection charges'), !counter.includes(key), key);
+  assert.ok(names('food').includes('Masala dosa') && !names('food').includes('Haircut - men'));
+  assert.ok(names('salon').includes('Haircut - men'));
+  assert.ok(names('stationery').includes('Notebook 200 pages'));
+  assert.ok(names('cyber').includes('Xerox / photocopy (per page)'));
+  assert.ok(names('electronics').includes('Smartphone') && !names('appliances').includes('Smartphone'));
+  assert.ok(names('hardware').includes('Hammer'));
   assert.ok(names('stays').includes('Room rent - standard room (per night)'));
   assert.ok(names('travel').includes('Outstation trip - sedan (per km)'));
   assert.ok(names('stays').includes('Airport / railway station pickup and drop') && names('travel').includes('Airport / railway station pickup and drop'));

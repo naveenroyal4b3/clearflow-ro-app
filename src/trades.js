@@ -21,19 +21,25 @@ export const trades = [
   ['water', 'Packaged drinking water'],
   ['grocery', 'General & provisional store'],
   ['stays', 'Homestays, hotels & lodges'],
-  ['travel', 'Travels, tours & cabs']
+  ['travel', 'Travels, tours & cabs'],
+  ['food', 'Restaurants, cafes & food centres'],
+  ['salon', 'Salons, beauty parlours & spas'],
+  ['stationery', 'Stationery & books'],
+  ['cyber', 'Internet & cyber cafes, xerox'],
+  ['electronics', 'Mobiles, computers & electronics'],
+  ['hardware', 'Hardware store']
 ];
 export const tradeKeys = trades.map(([key]) => key);
 
 // The trades each product type (applianceGroup) belongs to.
 /** @type {Record<string, string[]>} */
 const tradesOfGroup = {
-  ro: ['appliances'], water: ['water'], fridge: ['appliances', 'ac'], ac: ['appliances', 'ac'], washer: ['appliances'], tv: ['appliances'],
+  ro: ['appliances'], water: ['water'], fridge: ['appliances', 'ac'], ac: ['appliances', 'ac'], washer: ['appliances'], tv: ['appliances', 'electronics'],
   kitchen: ['appliances'], heater: ['appliances', 'plumbing'], cooling: ['appliances'], care: ['appliances'],
-  power: ['appliances', 'electrical', 'solar'], pump: ['appliances', 'plumbing'], other: ['appliances'],
-  paint: ['paints'], electrical: ['electrical'], plumbing: ['plumbing'], security: ['security'], solar: ['solar'],
+  power: ['appliances', 'electrical', 'solar', 'electronics'], pump: ['appliances', 'plumbing'], other: ['appliances'],
+  paint: ['paints', 'hardware'], electrical: ['electrical', 'hardware'], plumbing: ['plumbing', 'hardware'], security: ['security', 'electronics'], solar: ['solar'],
   interiors: ['interiors'], grocery: ['grocery'], exteriors: ['exteriors'], construction: ['construction'],
-  hardware: ['paints', 'electrical', 'plumbing', 'interiors', 'exteriors', 'construction']
+  hardware: ['paints', 'electrical', 'plumbing', 'interiors', 'exteriors', 'construction', 'hardware']
 };
 
 // Services by the work in their name; a service that names none (site visit, installation,
@@ -54,15 +60,18 @@ const serviceRules = [
   ['stays', /per night|check-in|breakfast|meals|room service|laundry|banquet|pickup/],
   ['travel', /per km|outstation|tour package|ticket booking|booking service|driver bata|toll and parking|cab |tempo|bus rental|car rental|visa|pickup/]
 ];
-// Stays and travel businesses do not do site visits, installation or AMC work.
-const generalTrades = tradeKeys.filter(key => key !== 'stays' && key !== 'travel');
+// Shops, restaurants, salons, stays and travel do not do site visits, installation or AMC work.
+const counterTrades = ['stays', 'travel', 'food', 'salon', 'stationery', 'cyber', 'electronics', 'hardware'];
+const generalTrades = tradeKeys.filter(key => !counterTrades.includes(key));
 
 /**
  * The trades a product fits.
- * @param {{ name: string, category: string }} item
+ * @param {{ name: string, category: string, trades?: string[] }} item
  * @returns {string[]}
  */
 export function tradesOf(item) {
+  // Items made for particular types of business say so.
+  if (item.trades?.length) return item.trades;
   if (item.category === 'Services') {
     const text = item.name.toLowerCase();
     const matched = serviceRules.filter(([, pattern]) => pattern.test(text)).map(([key]) => key);

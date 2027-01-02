@@ -1210,4 +1210,12 @@ export default {
   "Night": "இரவு",
   "Km": "கி.மீ",
   "Person": "நபர்",
+  "Restaurants, cafes & food centres": "உணவகங்கள், கஃபே, உணவு மையங்கள்",
+  "Salons, beauty parlours & spas": "சலூன், அழகு நிலையம், ஸ்பா",
+  "Stationery & books": "எழுதுபொருள், புத்தகங்கள்",
+  "Internet & cyber cafes, xerox": "இணையம், சைபர் கஃபே, ஜெராக்ஸ்",
+  "Mobiles, computers & electronics": "மொபைல், கணினி, எலக்ட்ரானிக்ஸ்",
+  "Hardware store": "ஹார்டுவேர் கடை",
+  "Plate": "தட்டு",
+  "Page": "பக்கம்",
 };

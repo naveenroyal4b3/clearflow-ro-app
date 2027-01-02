@@ -1210,4 +1210,12 @@ export default {
   "Night": "రాత్రి",
   "Km": "కి.మీ",
   "Person": "వ్యక్తి",
+  "Restaurants, cafes & food centres": "రెస్టారెంట్లు, కేఫ్‌లు, ఫుడ్ సెంటర్లు",
+  "Salons, beauty parlours & spas": "సెలూన్లు, బ్యూటీ పార్లర్లు, స్పాలు",
+  "Stationery & books": "స్టేషనరీ, పుస్తకాలు",
+  "Internet & cyber cafes, xerox": "ఇంటర్నెట్, సైబర్ కేఫ్‌లు, జిరాక్స్",
+  "Mobiles, computers & electronics": "మొబైల్స్, కంప్యూటర్లు, ఎలక్ట్రానిక్స్",
+  "Hardware store": "హార్డ్‌వేర్ స్టోర్",
+  "Plate": "ప్లేట్",
+  "Page": "పేజీ",
 };
