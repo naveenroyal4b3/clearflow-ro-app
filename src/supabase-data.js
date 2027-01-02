@@ -27,7 +27,7 @@ async function selectOrganization(client, table, organizationId) {
 
 export async function loadWorkspace(client, profile) {
   const organizationId = profile.organization_id;
-  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits, workers, attendance, workerPayments, projectStages, rooms, roomBookings] = await Promise.all([
+  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits, workers, attendance, workerPayments, projectStages, rooms, roomBookings, vehicles, drivers, tourPackages, trips] = await Promise.all([
     selectOrganization(client, 'customers', organizationId),
     selectOrganization(client, 'products', organizationId),
     selectOrganization(client, 'product_prices', organizationId),
@@ -39,8 +39,8 @@ export async function loadWorkspace(client, profile) {
     selectOrganization(client, 'profiles', organizationId),
     // AMC contracts, suppliers and purchase bills are the owner's; other roles read none.
     ...(profile.role === 'owner'
-      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits', 'workers', 'attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings'].map(table => selectOrganization(client, table, organizationId))
-      : [[], [], [], [], [], [], [], [], [], [], [], []])
+      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits', 'workers', 'attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings', 'vehicles', 'drivers', 'tour_packages', 'trips'].map(table => selectOrganization(client, table, organizationId))
+      : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []])
   ]);
 
   const priceByProduct = new Map();
@@ -136,6 +136,11 @@ export async function loadWorkspace(client, profile) {
     // Rooms and bookings (homestays, hotels and lodges).
     rooms: rooms.map(item => ({ id: item.id, name: item.name, productId: item.product_id, rate: Number(item.rate) || 0, beds: item.beds || 1, status: item.status, note: item.note || '', order: item.sort_order || 0 })),
     bookings: roomBookings.map(item => ({ id: item.id, roomId: item.room_id, customerId: item.customer_id, checkIn: item.check_in, checkOut: item.check_out, adults: item.adults || 1, children: item.children || 0, status: item.status, advance: Number(item.advance) || 0, idType: item.id_type || '', idNumber: item.id_number || '', nationality: item.nationality || 'Indian', comingFrom: item.coming_from || '', goingTo: item.going_to || '', purpose: item.purpose || '', note: item.note || '', checkedInAt: item.checked_in_at || '', checkedOutAt: item.checked_out_at || '', invoiceId: item.invoice_id || '' })).sort((a, b) => a.checkIn.localeCompare(b.checkIn)),
+    // Vehicles, drivers, tour packages and trips (travels, tours and cabs).
+    vehicles: vehicles.map(item => ({ id: item.id, name: item.name, regNumber: item.reg_number || '', kind: item.kind || 'Other', seats: item.seats || 1, productId: item.product_id, rate: Number(item.rate) || 0, status: item.status, insuranceUntil: item.insurance_until || '', permitUntil: item.permit_until || '', fitnessUntil: item.fitness_until || '', pollutionUntil: item.pollution_until || '', note: item.note || '', order: item.sort_order || 0 })),
+    drivers: drivers.map(item => ({ id: item.id, name: item.name, phone: item.phone || '', licenceNumber: item.licence_number || '', licenceUntil: item.licence_until || '', bata: Number(item.bata) || 0, active: item.active !== false, note: item.note || '' })).sort((a, b) => a.name.localeCompare(b.name)),
+    tourPackages: tourPackages.map(item => ({ id: item.id, name: item.name, productId: item.product_id, price: Number(item.price) || 0, days: item.days || 1, places: item.places || '', includes: item.includes || '', active: item.active !== false })).sort((a, b) => a.name.localeCompare(b.name)),
+    trips: trips.map(item => ({ id: item.id, customerId: item.customer_id, billing: item.billing, productId: item.product_id, vehicleId: item.vehicle_id || '', driverId: item.driver_id || '', packageId: item.package_id || '', start: item.starts_on, end: item.ends_on, pickup: item.pickup || '', destination: item.destination || '', passengers: item.passengers || 1, status: item.status, rate: Number(item.rate) || 0, minKm: item.min_km || 0, startKm: item.start_km ?? null, endKm: item.end_km ?? null, tolls: Number(item.tolls) || 0, advance: Number(item.advance) || 0, startedAt: item.started_at || '', endedAt: item.ended_at || '', invoiceId: item.invoice_id || '', note: item.note || '' })).sort((a, b) => a.start.localeCompare(b.start)),
     purchases: bills.map(bill => ({
       id: bill.id,
       supplierId: bill.supplier_id,
@@ -379,6 +384,80 @@ export async function saveWorkspaceRecords(client, profile, collection, records,
       invoice_id: item.invoiceId || null,
       updated_at: new Date().toISOString()
     })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'vehicles') {
+    result = await client.from('vehicles').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      name: String(item.name).trim(),
+      reg_number: String(item.regNumber || '').trim().toUpperCase(),
+      kind: item.kind || 'Other',
+      seats: Math.min(80, Math.max(1, Math.round(Number(item.seats) || 1))),
+      product_id: item.productId,
+      rate: Math.max(0, Number(item.rate) || 0),
+      status: item.status || 'Available',
+      insurance_until: item.insuranceUntil || null,
+      permit_until: item.permitUntil || null,
+      fitness_until: item.fitnessUntil || null,
+      pollution_until: item.pollutionUntil || null,
+      note: item.note || '',
+      sort_order: Math.round(Number(item.order) || 0),
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'drivers') {
+    result = await client.from('drivers').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      name: String(item.name).trim(),
+      phone: item.phone || '',
+      licence_number: String(item.licenceNumber || '').trim().toUpperCase(),
+      licence_until: item.licenceUntil || null,
+      bata: Math.max(0, Number(item.bata) || 0),
+      active: item.active !== false,
+      note: item.note || '',
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'packages') {
+    result = await client.from('tour_packages').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      name: String(item.name).trim(),
+      product_id: item.productId,
+      price: Math.max(0, Number(item.price) || 0),
+      days: Math.min(60, Math.max(1, Math.round(Number(item.days) || 1))),
+      places: item.places || '',
+      includes: item.includes || '',
+      active: item.active !== false,
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'trips') {
+    const km = value => value === null || value === undefined || value === '' ? null : Math.max(0, Math.round(Number(value) || 0));
+    result = await client.from('trips').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      customer_id: item.customerId,
+      billing: item.billing || 'Per km',
+      product_id: item.productId,
+      vehicle_id: item.vehicleId || null,
+      driver_id: item.driverId || null,
+      package_id: item.packageId || null,
+      starts_on: item.start,
+      ends_on: item.end,
+      pickup: item.pickup || '',
+      destination: item.destination || '',
+      passengers: Math.min(500, Math.max(1, Math.round(Number(item.passengers) || 1))),
+      status: item.status || 'Booked',
+      rate: Math.max(0, Number(item.rate) || 0),
+      min_km: Math.min(2000, Math.max(0, Math.round(Number(item.minKm) || 0))),
+      start_km: km(item.startKm),
+      end_km: km(item.endKm),
+      tolls: Math.max(0, Number(item.tolls) || 0),
+      advance: Math.max(0, Number(item.advance) || 0),
+      started_at: item.startedAt || null,
+      ended_at: item.endedAt || null,
+      invoice_id: item.invoiceId || null,
+      note: item.note || '',
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
   } else if (collection === 'suppliers') {
     result = await client.from('suppliers').upsert(entries.map(item => ({
       organization_id: organizationId,
@@ -560,14 +639,14 @@ export async function ensureWalkInCustomer(client, profile, customers) {
 
 /**
  * Removes a record entered by mistake: an attendance day, a payment to a worker, a project stage,
- * a room or a room booking.
+ * a room or a room booking, a vehicle, driver, tour package or trip.
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {string} organizationId
- * @param {'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings'} table
+ * @param {'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings' | 'vehicles' | 'drivers' | 'tour_packages' | 'trips'} table
  * @param {string} id
  */
 export async function deleteLabourRecord(client, organizationId, table, id) {
-  if (!['attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings'].includes(table)) throw new Error('Unknown record');
+  if (!['attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings', 'vehicles', 'drivers', 'tour_packages', 'trips'].includes(table)) throw new Error('Unknown record');
   const { error } = await client.from(table).delete().eq('organization_id', organizationId).eq('id', id);
   if (error) throw error;
 }

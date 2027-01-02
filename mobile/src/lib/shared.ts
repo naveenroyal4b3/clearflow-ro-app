@@ -4,7 +4,7 @@
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem } from './catalog';
-import type { AmcContract, Attendance, Booking, Customer, Delivery, Deposit, ProjectStage, Room, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
+import type { AmcContract, Attendance, Booking, Customer, Delivery, Deposit, Driver, ProjectStage, Room, Trip, Vehicle, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
 type TaxRow<T> = T & { discount: number; taxable: number; rate: number; cgst: number; sgst: number; igst: number; total: number };
@@ -22,7 +22,7 @@ type GstModule = {
   validUpi: (value: string) => string;
 };
 
-type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments' | 'stages' | 'rooms' | 'bookings';
+type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments' | 'stages' | 'rooms' | 'bookings' | 'vehicles' | 'drivers' | 'packages' | 'trips';
 type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
@@ -102,6 +102,25 @@ type StaysModule = {
   guestRegister: (bookings: Booking[], from: string, to: string) => Booking[];
   registerCsv: (rows: Booking[], guest: (id: string) => { name: string; phone: string; address: string }, roomName: (id: string) => string) => string;
 };
+type PaperAlert = { id: string; name: string; paper: string; until: string; expired: boolean };
+type TravelModule = {
+  tripStatuses: string[];
+  billingModes: string[];
+  vehicleKinds: string[];
+  vehicleStatuses: string[];
+  travelTrades: string[];
+  vehiclePapers: readonly (readonly ['insuranceUntil' | 'permitUntil' | 'fitnessUntil' | 'pollutionUntil', string])[];
+  tripDays: (start: string, end: string) => number;
+  tripClashes: (trips: Trip[], wanted: { vehicleId?: string; driverId?: string; start: string; end: string }, exceptId?: string) => { vehicle: Trip[]; driver: Trip[] };
+  sortedVehicles: (vehicles: Vehicle[]) => Vehicle[];
+  kmRun: (trip: Trip) => number;
+  billableKm: (trip: Trip) => number;
+  tripQty: (trip: Trip) => number;
+  tripBill: (trip: Trip, more?: { bataProductId?: string; bata?: number; tollProductId?: string; extras?: { productId: string; qty: number; price: number }[] }) => { productId: string; qty: number; price: number; discount: number }[];
+  travelBoard: (vehicles: Vehicle[], trips: Trip[], today: string) => { toStart: Trip[]; onTrip: Trip[]; dueBack: Trip[]; free: Vehicle[]; upcoming: Trip[]; busy: number };
+  paperAlerts: (vehicles: Vehicle[], drivers: Driver[], today: string, within?: number) => PaperAlert[];
+  tripsInMonth: (trips: Trip[], month: string) => Trip[];
+};
 type TradesModule = {
   trades: [string, string][];
   tradeKeys: string[];
@@ -148,7 +167,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
-  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings', id: string) => Promise<void>;
+  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings' | 'vehicles' | 'drivers' | 'tour_packages' | 'trips', id: string) => Promise<void>;
   loadReferrals: (client: SupabaseClient) => Promise<{ signed_up: number; paying: number; months_given: number; is_partner: boolean } | null>;
   createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
@@ -227,6 +246,9 @@ export const { attendanceStatuses, workerPaymentKinds, labourTrades, dayValue, w
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const staysModule: StaysModule = require('../../../src/stays.js');
 export const { bookingStatuses, roomStatuses, idTypes, nationalities, stayTrades, nightsBetween, clashes, bookingOn, sortedRooms, roomCalendar, dayBoard, stayBill, guestRegister, registerCsv } = staysModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const travelModule: TravelModule = require('../../../src/travel.js');
+export const { tripStatuses, billingModes, vehicleKinds, vehicleStatuses, travelTrades, vehiclePapers, tripDays, tripClashes, sortedVehicles, kmRun, billableKm, tripQty, tripBill, travelBoard, paperAlerts, tripsInMonth } = travelModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
