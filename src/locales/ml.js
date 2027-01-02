@@ -1210,4 +1210,12 @@ export default {
   "Night": "രാത്രി",
   "Km": "കി.മീ",
   "Person": "ആൾ",
+  "Restaurants, cafes & food centres": "റെസ്റ്റോറന്റ്, കഫേ, ഫുഡ് സെന്റർ",
+  "Salons, beauty parlours & spas": "സലൂൺ, ബ്യൂട്ടി പാർലർ, സ്പാ",
+  "Stationery & books": "സ്റ്റേഷനറി, പുസ്തകങ്ങൾ",
+  "Internet & cyber cafes, xerox": "ഇന്റർനെറ്റ്, സൈബർ കഫേ, സിറോക്സ്",
+  "Mobiles, computers & electronics": "മൊബൈൽ, കമ്പ്യൂട്ടർ, ഇലക്ട്രോണിക്സ്",
+  "Hardware store": "ഹാർഡ്‌വെയർ കട",
+  "Plate": "പ്ലേറ്റ്",
+  "Page": "പേജ്",
 };

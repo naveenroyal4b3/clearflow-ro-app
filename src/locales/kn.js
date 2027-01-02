@@ -1210,4 +1210,12 @@ export default {
   "Night": "ರಾತ್ರಿ",
   "Km": "ಕಿ.ಮೀ",
   "Person": "ವ್ಯಕ್ತಿ",
+  "Restaurants, cafes & food centres": "ರೆಸ್ಟೋರೆಂಟ್, ಕೆಫೆ, ಫುಡ್ ಸೆಂಟರ್",
+  "Salons, beauty parlours & spas": "ಸಲೂನ್, ಬ್ಯೂಟಿ ಪಾರ್ಲರ್, ಸ್ಪಾ",
+  "Stationery & books": "ಸ್ಟೇಷನರಿ, ಪುಸ್ತಕಗಳು",
+  "Internet & cyber cafes, xerox": "ಇಂಟರ್ನೆಟ್, ಸೈಬರ್ ಕೆಫೆ, ಜೆರಾಕ್ಸ್",
+  "Mobiles, computers & electronics": "ಮೊಬೈಲ್, ಕಂಪ್ಯೂಟರ್, ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್",
+  "Hardware store": "ಹಾರ್ಡ್‌ವೇರ್ ಅಂಗಡಿ",
+  "Plate": "ಪ್ಲೇಟ್",
+  "Page": "ಪುಟ",
 };

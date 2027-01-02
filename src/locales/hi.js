@@ -1210,4 +1210,12 @@ export default {
   "Night": "रात",
   "Km": "किमी",
   "Person": "व्यक्ति",
+  "Restaurants, cafes & food centres": "रेस्टोरेंट, कैफ़े और फ़ूड सेंटर",
+  "Salons, beauty parlours & spas": "सैलून, ब्यूटी पार्लर और स्पा",
+  "Stationery & books": "स्टेशनरी और किताबें",
+  "Internet & cyber cafes, xerox": "इंटरनेट और साइबर कैफ़े, ज़ेरॉक्स",
+  "Mobiles, computers & electronics": "मोबाइल, कंप्यूटर और इलेक्ट्रॉनिक्स",
+  "Hardware store": "हार्डवेयर स्टोर",
+  "Plate": "प्लेट",
+  "Page": "पेज",
 };
