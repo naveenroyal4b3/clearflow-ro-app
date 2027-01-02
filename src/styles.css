@@ -134,7 +134,7 @@ button { cursor: pointer; }
 }
 .account-language { margin-bottom: 15px; }
 .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 27px 17px 18px; background: #fff; border-right: 1px solid var(--line); z-index: 4; }
+.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 27px 17px 18px; background: #fff; border-right: 1px solid var(--line); z-index: 4; overflow-y: auto; }
 .brand { display: flex; gap: 11px; align-items: center; padding: 0 12px; margin-bottom: 42px; }
 .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px 12px 12px 4px; background: var(--teal); color: white; }
 .brand-mark svg { width: 21px; height: 21px; }
