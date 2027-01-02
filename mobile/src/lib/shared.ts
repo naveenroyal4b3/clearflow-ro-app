@@ -4,7 +4,7 @@
 // that need no browser APIs are exposed.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem } from './catalog';
-import type { AmcContract, Attendance, Customer, Delivery, Deposit, ProjectStage, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
+import type { AmcContract, Attendance, Booking, Customer, Delivery, Deposit, ProjectStage, Room, Worker, WorkerPayment, Job, LineItem, Organization, Profile, PurchaseBill, SalesDocument, WorkspaceData } from './types';
 
 type TaxLine = { qty: number; price: number; gst: number; discount?: number };
 type TaxRow<T> = T & { discount: number; taxable: number; rate: number; cgst: number; sgst: number; igst: number; total: number };
@@ -22,7 +22,7 @@ type GstModule = {
   validUpi: (value: string) => string;
 };
 
-type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments' | 'stages';
+type Collection = 'customers' | 'products' | 'jobs' | 'feedback' | 'amc' | 'suppliers' | 'deliveries' | 'deposits' | 'workers' | 'attendance' | 'workerPayments' | 'stages' | 'rooms' | 'bookings';
 type DueService = { customer: Customer; due: string; daysLeft: number };
 type UnpaidInvoice = { doc: SalesDocument; due: string; amount: number; paid: number; daysOverdue: number };
 export type MonthReport = {
@@ -86,6 +86,22 @@ type ProjectsModule = {
   stageBar: (stage: ProjectStage, stages: ProjectStage[]) => { left: number; width: number } | null;
   sectionQuotation: (documents: SalesDocument[], customerId: string) => { quotation: SalesDocument; sections: string[] } | null;
 };
+type StaysModule = {
+  bookingStatuses: string[];
+  roomStatuses: string[];
+  idTypes: string[];
+  nationalities: string[];
+  stayTrades: string[];
+  nightsBetween: (checkIn: string, checkOut: string) => number;
+  clashes: (bookings: Booking[], roomId: string, checkIn: string, checkOut: string, exceptId?: string) => Booking[];
+  bookingOn: (bookings: Booking[], roomId: string, date: string) => Booking | null;
+  sortedRooms: (rooms: Room[]) => Room[];
+  roomCalendar: (rooms: Room[], bookings: Booking[], start: string, days: number) => { dates: string[]; rows: { room: Room; cells: { date: string; booking: Booking | null }[] }[] };
+  dayBoard: (rooms: Room[], bookings: Booking[], today: string) => { arrivals: Booking[]; departures: Booking[]; inHouse: Booking[]; free: Room[]; upcoming: Booking[]; occupancy: number; dirty: Room[] };
+  stayBill: (booking: Booking, room: Room, extras?: { productId: string; qty: number; price: number }[]) => { productId: string; qty: number; price: number; discount: number }[];
+  guestRegister: (bookings: Booking[], from: string, to: string) => Booking[];
+  registerCsv: (rows: Booking[], guest: (id: string) => { name: string; phone: string; address: string }, roomName: (id: string) => string) => string;
+};
 type TradesModule = {
   trades: [string, string][];
   tradeKeys: string[];
@@ -132,7 +148,7 @@ type DataModule = {
   deletePurchaseBill: (client: SupabaseClient, id: string) => Promise<void>;
   recordPayment: (client: SupabaseClient, payment: { id: string; documentId: string; amount: number; date: string; method: string; note?: string; settles: boolean }) => Promise<void>;
   deletePayment: (client: SupabaseClient, id: string) => Promise<void>;
-  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments' | 'project_stages', id: string) => Promise<void>;
+  deleteLabourRecord: (client: SupabaseClient, organizationId: string, table: 'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings', id: string) => Promise<void>;
   loadReferrals: (client: SupabaseClient) => Promise<{ signed_up: number; paying: number; months_given: number; is_partner: boolean } | null>;
   createCreditNote: (client: SupabaseClient, note: { invoiceId: string; date: string; reason?: string; items: { productId: string; qty: number }[] }) => Promise<string>;
   paymentMethods: string[];
@@ -208,6 +224,9 @@ const labourModule: LabourModule = require('../../../src/labour.js');
 const projectsModule: ProjectsModule = require('../../../src/projects.js');
 export const { stageStatuses, stageTemplate, stagesOf, projectProgress, projectList, stageBar, sectionQuotation } = projectsModule;
 export const { attendanceStatuses, workerPaymentKinds, labourTrades, dayValue, weekStart, addDays, workerBalance, paySheet, paySheetText } = labourModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const staysModule: StaysModule = require('../../../src/stays.js');
+export const { bookingStatuses, roomStatuses, idTypes, nationalities, stayTrades, nightsBetween, clashes, bookingOn, sortedRooms, roomCalendar, dayBoard, stayBill, guestRegister, registerCsv } = staysModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const icons: ProductIconsModule = require('../../../src/product-icons.js');
 export const { productKind, productArtSvg, catalogPhotoUrl, photoCredits, productKinds, productKindLabels, applianceGroup, applianceGroups, groupsIn } = icons;
