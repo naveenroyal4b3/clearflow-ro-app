@@ -27,7 +27,7 @@ async function selectOrganization(client, table, organizationId) {
 
 export async function loadWorkspace(client, profile) {
   const organizationId = profile.organization_id;
-  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits, workers, attendance, workerPayments, projectStages] = await Promise.all([
+  const [customers, products, prices, jobs, documents, items, payments, feedback, profiles, contracts, suppliers, bills, billItems, deliveries, deposits, workers, attendance, workerPayments, projectStages, rooms, roomBookings] = await Promise.all([
     selectOrganization(client, 'customers', organizationId),
     selectOrganization(client, 'products', organizationId),
     selectOrganization(client, 'product_prices', organizationId),
@@ -39,8 +39,8 @@ export async function loadWorkspace(client, profile) {
     selectOrganization(client, 'profiles', organizationId),
     // AMC contracts, suppliers and purchase bills are the owner's; other roles read none.
     ...(profile.role === 'owner'
-      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits', 'workers', 'attendance', 'worker_payments', 'project_stages'].map(table => selectOrganization(client, table, organizationId))
-      : [[], [], [], [], [], [], [], [], [], []])
+      ? ['amc_contracts', 'suppliers', 'purchase_bills', 'purchase_bill_items', 'deliveries', 'jar_deposits', 'workers', 'attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings'].map(table => selectOrganization(client, table, organizationId))
+      : [[], [], [], [], [], [], [], [], [], [], [], []])
   ]);
 
   const priceByProduct = new Map();
@@ -133,6 +133,9 @@ export async function loadWorkspace(client, profile) {
     workerPayments: workerPayments.map(item => ({ id: item.id, workerId: item.worker_id, date: item.paid_on, amount: Number(item.amount) || 0, kind: item.kind, method: item.method, note: item.note || '' })).sort((a, b) => b.date.localeCompare(a.date)),
     // Project stages for each site (builders and contractors).
     stages: projectStages.map(item => ({ id: item.id, customerId: item.customer_id, name: item.name, start: item.starts_on || '', end: item.ends_on || '', status: item.status, doneOn: item.done_on || '', amount: Number(item.amount) || 0, order: item.sort_order || 0, note: item.note || '' })),
+    // Rooms and bookings (homestays, hotels and lodges).
+    rooms: rooms.map(item => ({ id: item.id, name: item.name, productId: item.product_id, rate: Number(item.rate) || 0, beds: item.beds || 1, status: item.status, note: item.note || '', order: item.sort_order || 0 })),
+    bookings: roomBookings.map(item => ({ id: item.id, roomId: item.room_id, customerId: item.customer_id, checkIn: item.check_in, checkOut: item.check_out, adults: item.adults || 1, children: item.children || 0, status: item.status, advance: Number(item.advance) || 0, idType: item.id_type || '', idNumber: item.id_number || '', nationality: item.nationality || 'Indian', comingFrom: item.coming_from || '', goingTo: item.going_to || '', purpose: item.purpose || '', note: item.note || '', checkedInAt: item.checked_in_at || '', checkedOutAt: item.checked_out_at || '', invoiceId: item.invoice_id || '' })).sort((a, b) => a.checkIn.localeCompare(b.checkIn)),
     purchases: bills.map(bill => ({
       id: bill.id,
       supplierId: bill.supplier_id,
@@ -339,6 +342,43 @@ export async function saveWorkspaceRecords(client, profile, collection, records,
       note: item.note || '',
       updated_at: new Date().toISOString()
     })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'rooms') {
+    result = await client.from('rooms').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      name: String(item.name).trim(),
+      product_id: item.productId,
+      rate: Math.max(0, Number(item.rate) || 0),
+      beds: Math.min(50, Math.max(1, Math.round(Number(item.beds) || 1))),
+      status: item.status || 'Clean',
+      note: item.note || '',
+      sort_order: Math.round(Number(item.order) || 0),
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
+  } else if (collection === 'bookings') {
+    result = await client.from('room_bookings').upsert(entries.map(item => ({
+      organization_id: organizationId,
+      id: item.id,
+      room_id: item.roomId,
+      customer_id: item.customerId,
+      check_in: item.checkIn,
+      check_out: item.checkOut,
+      adults: Math.min(50, Math.max(1, Math.round(Number(item.adults) || 1))),
+      children: Math.min(50, Math.max(0, Math.round(Number(item.children) || 0))),
+      status: item.status || 'Booked',
+      advance: Math.max(0, Number(item.advance) || 0),
+      id_type: item.idType || '',
+      id_number: item.idNumber || '',
+      nationality: item.nationality || 'Indian',
+      coming_from: item.comingFrom || '',
+      going_to: item.goingTo || '',
+      purpose: item.purpose || '',
+      note: item.note || '',
+      checked_in_at: item.checkedInAt || null,
+      checked_out_at: item.checkedOutAt || null,
+      invoice_id: item.invoiceId || null,
+      updated_at: new Date().toISOString()
+    })), { onConflict: 'organization_id,id' });
   } else if (collection === 'suppliers') {
     result = await client.from('suppliers').upsert(entries.map(item => ({
       organization_id: organizationId,
@@ -519,14 +559,15 @@ export async function ensureWalkInCustomer(client, profile, customers) {
 }
 
 /**
- * Removes a record entered by mistake: an attendance day, a payment to a worker or a project stage.
+ * Removes a record entered by mistake: an attendance day, a payment to a worker, a project stage,
+ * a room or a room booking.
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {string} organizationId
- * @param {'attendance' | 'worker_payments' | 'project_stages'} table
+ * @param {'attendance' | 'worker_payments' | 'project_stages' | 'rooms' | 'room_bookings'} table
  * @param {string} id
  */
 export async function deleteLabourRecord(client, organizationId, table, id) {
-  if (table !== 'attendance' && table !== 'worker_payments' && table !== 'project_stages') throw new Error('Unknown record');
+  if (!['attendance', 'worker_payments', 'project_stages', 'rooms', 'room_bookings'].includes(table)) throw new Error('Unknown record');
   const { error } = await client.from(table).delete().eq('organization_id', organizationId).eq('id', id);
   if (error) throw error;
 }

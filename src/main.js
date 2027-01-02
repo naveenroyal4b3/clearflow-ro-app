@@ -11,6 +11,7 @@ import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, f
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
 import { projectList, projectProgress, sectionQuotation, stageBar, stageStatuses, stageTemplate, stagesOf } from './projects.js';
+import { clashes, dayBoard, guestRegister, idTypes, nationalities, nightsBetween, registerCsv, roomCalendar, roomStatuses, sortedRooms, stayBill, stayTrades } from './stays.js';
 import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
 import { boqSections, documentDetails as sharedDocumentDetails, documentHtml, invoiceRegisterHeader, invoiceRegisterRows } from './documents.js';
 import { languages, getLanguage, setLanguage, t, msg } from './i18n.js';
@@ -52,13 +53,16 @@ msg('Active'); msg('Inactive');
 msg('Present'); msg('Half day'); msg('Absent'); msg('Wages'); msg('Advance');
 // Project stage statuses (projects.js), shown with t().
 msg('Not started'); msg('Running'); msg('Done');
+// Rooms, bookings and the guest register (stays.js), shown with t().
+msg('Booked'); msg('Checked in'); msg('Checked out'); msg('Cancelled'); msg('Clean'); msg('Dirty'); msg('Maintenance');
+msg('Aadhaar'); msg('Driving licence'); msg('Passport'); msg('Voter ID'); msg('PAN'); msg('Other'); msg('Indian'); msg('Foreign');
 msg('Customer feedback'); msg('Issue'); msg('Bug'); msg('Feature request');
 msg('Normal'); msg('High'); msg('Urgent');
 msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), stays: msg('Rooms'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -101,6 +105,9 @@ let deliveryProduct = '';
 let deliveryExtra = [];
 let labourTab = 'Attendance';
 let projectId = '';
+let stayTab = 'Today';
+let stayStart = '';
+let stayMonth = '';
 let labourDate = '';
 let labourWeek = '';
 let catalogTab = 'All products';
@@ -377,7 +384,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), ...(isStaysBusiness() ? ['stays'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -544,6 +551,7 @@ function render() {
   if (view === 'deliveries') { if (!deliveryDate) deliveryDate = isoToday(); renderDeliveries(); }
   if (view === 'labour') renderLabour();
   if (view === 'projects') renderProjects();
+  if (view === 'stays') renderStays();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1201,10 +1209,11 @@ function openMoreMenu() {
     ['amc', t('AMC contracts'), icons.calendar],
     ...(isWaterBusiness() ? [['deliveries', t('Deliveries'), icons.calendar]] : []),
     ...(isLabourBusiness() ? [['projects', t('Projects'), icons.calendar], ['labour', t('Labour'), icons.person]] : []),
+    ...(isStaysBusiness() ? [['stays', t('Rooms'), icons.calendar]] : []),
     ['purchases', t('Purchases'), icons.download],
     ['accounts', t('Accounts & access'), icons.person],
     ['feedback', t('Feedback & issues'), icons.service]
-  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'projects', 'labour', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
+  ].filter(([target]) => ({ owner: ['catalog', 'deliveries', 'projects', 'labour', 'stays', 'amc', 'purchases', 'accounts', 'feedback'], technician: ['catalog', 'feedback'], shop: ['catalog', 'feedback'], customer: ['catalog', 'feedback'] }[profile.role] || []).includes(target));
   const body = `<div class="quick-grid">${tools.map(([target, label, icon]) => `<button class="quick-action" type="button" data-nav="${target}">${icon}<span>${label}</span></button>`).join('')}${profile.role === 'owner' ? `<button class="quick-action" type="button" data-action="business-report">${icons.invoice}<span>${t('Business report')}</span></button>` : ''}<button class="quick-action" type="button" data-action="my-account">${icons.person}<span>${t('My account')}</span></button></div>`;
   showModal(t('More tools'), t('Products, team access, and customer feedback'), body, t('Done'), closeModal);
 }
@@ -1491,6 +1500,169 @@ function billStage(id) {
   const boq = stage && sectionQuotation(data.documents, stage.customerId);
   if (!boq) return;
   openSaleForm('Invoice', boq.quotation, [stage.name]);
+}
+// Rooms (homestays, hotels and lodges): today's arrivals, guests staying and departures, a room
+// calendar, the guest register for the police, and rooms with their housekeeping status. Checking
+// out bills the nights (and any extras) as a GST invoice and marks the room for cleaning. Owner only.
+const stayTabs = [msg('Today'), msg('Calendar'), msg('Guest register'), msg('Rooms')];
+const isStaysBusiness = () => (organization?.business_types || []).some(type => stayTrades.includes(type));
+const newId = prefix => `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+function roomName(id) { return (data.rooms || []).find(room => room.id === id)?.name || t('Removed room'); }
+function renderStays() {
+  const rooms = data.rooms || [];
+  const bookings = data.bookings || [];
+  const today = isoToday();
+  const tabs = `<div class="tabs">${stayTabs.map(tab => `<button class="tab ${stayTab === tab ? 'active' : ''}" data-stay-tab="${tab}">${t(tab)}</button>`).join('')}</div>`;
+  const head = pageHead(t('Homestay, hotel or lodge'), t('Rooms'), t('Bookings, the room calendar, the guest register and housekeeping.'), `<div class="head-actions"><button class="button secondary" data-action="new-room">${icons.plus} ${t('Add room')}</button>${rooms.length ? `<button class="button" data-action="new-booking">${icons.plus} ${t('New booking')}</button>` : ''}</div>`);
+  if (!rooms.length) { page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="empty">${t('Add your rooms first: a name or number, the room tariff product and the rate per night.')}</div></section>`; return; }
+  const guestCell = booking => `<strong>${esc(customer(booking.customerId).name)}</strong><div class="muted-cell">${esc(customer(booking.customerId).phone)} · ${esc(t('{adults} adults', { adults: booking.adults }))}${booking.children ? ` · ${esc(t('{children} children', { children: booking.children }))}` : ''}</div>`;
+  const stayCell = booking => `${shortDate(booking.checkIn)} – ${shortDate(booking.checkOut)} · ${esc(t('{nights} nights', { nights: nightsBetween(booking.checkIn, booking.checkOut) }))}`;
+  if (stayTab === 'Rooms') {
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="table-scroll"><table><thead><tr><th>${t('Room')}</th><th>${t('Billed as')}</th><th>${t('Rate per night')}</th><th>${t('Beds')}</th><th>${t('Housekeeping')}</th><th></th></tr></thead><tbody>${sortedRooms(rooms).map(room => `<tr><td><strong>${esc(room.name)}</strong>${room.note ? `<div class="muted-cell">${esc(room.note)}</div>` : ''}</td><td>${esc(product(room.productId).name)}</td><td>${money(room.rate)}</td><td>${room.beds}</td><td><select class="filter-select" data-room-status="${esc(room.id)}" aria-label="${esc(t('Housekeeping for {room}', { room: room.name }))}">${roomStatuses.map(status => `<option value="${status}" ${room.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></td><td><button class="button secondary small-button" data-edit-room="${esc(room.id)}">${t('Edit')}</button></td></tr>`).join('')}</tbody></table></div></section>`;
+    return;
+  }
+  if (stayTab === 'Calendar') {
+    const start = stayStart || today;
+    const calendar = roomCalendar(rooms, bookings, start, 14);
+    const cell = (room, item) => {
+      const booking = item.booking;
+      if (!booking) return `<td><button class="stay-cell free" data-book-room="${esc(room.id)}" data-book-date="${item.date}" aria-label="${esc(t('Book {room} on {date}', { room: room.name, date: shortDate(item.date) }))}"></button></td>`;
+      const first = booking.checkIn === item.date || item.date === start;
+      return `<td><button class="stay-cell ${booking.status === 'Checked in' ? 'in' : 'booked'}" data-edit-booking="${esc(booking.id)}" title="${esc(`${customer(booking.customerId).name} · ${shortDate(booking.checkIn)} – ${shortDate(booking.checkOut)}`)}">${first ? esc(customer(booking.customerId).name.split(' ')[0]) : ''}</button></td>`;
+    };
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><button class="button secondary small-button" data-stay-week="-7">← ${t('Earlier')}</button><strong>${shortDate(calendar.dates[0])} – ${shortDate(calendar.dates[calendar.dates.length - 1])}</strong><button class="button secondary small-button" data-stay-week="7">${t('Later')} →</button><span class="muted-cell">${t('Tap a free day to book it.')}</span></div><div class="table-scroll"><table class="stay-calendar"><thead><tr><th>${t('Room')}</th>${calendar.dates.map(date => `<th class="${date === today ? 'today' : ''}">${esc(new Intl.DateTimeFormat(dateLocale, { weekday: 'short' }).format(new Date(`${date}T00:00:00`)))}<br>${Number(date.slice(8))}</th>`).join('')}</tr></thead><tbody>${calendar.rows.map(row => `<tr><th>${esc(row.room.name)}${row.room.status !== 'Clean' ? `<div class="status ${row.room.status === 'Dirty' ? 'pending' : 'overdue'}">${t(row.room.status)}</div>` : ''}</th>${row.cells.map(item => cell(row.room, item)).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+    return;
+  }
+  if (stayTab === 'Guest register') {
+    const month = stayMonth || today.slice(0, 7);
+    const rows = guestRegister(bookings, `${month}-01`, `${month}-31`);
+    page.innerHTML = `${head}<section class="panel table-panel">${tabs}<div class="week-bar"><label>${t('Month')} <input type="month" id="stay-month" value="${esc(month)}"></label><button class="button secondary small-button" data-action="export-register" ${rows.length ? '' : 'disabled'}>${icons.download} ${t('Download register (Excel)')}</button><span class="muted-cell">${t('Keep this register for the police. Foreign guests also need Form C within 24 hours.')}</span></div>${rows.length ? `<div class="table-scroll"><table><thead><tr><th>#</th><th>${t('Guest')}</th><th>${t('ID proof')}</th><th>${t('Room')}</th><th>${t('Stay')}</th><th>${t('From / to')}</th><th>${t('Purpose')}</th></tr></thead><tbody>${rows.map((booking, index) => `<tr><td>${index + 1}</td><td>${guestCell(booking)}<div class="muted-cell">${esc(customer(booking.customerId).address || '')}</div></td><td>${esc(t(booking.idType || 'Other'))}<div class="muted-cell">${esc(booking.idNumber || '—')}${booking.nationality === 'Foreign' ? ` · <span class="status overdue">${t('Foreign')}</span>` : ''}</div></td><td>${esc(roomName(booking.roomId))}</td><td>${stayCell(booking)}</td><td>${esc(booking.comingFrom || '—')} → ${esc(booking.goingTo || '—')}</td><td>${esc(booking.purpose || '—')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${t('No guests checked in this month.')}</div>`}</section>`;
+    return;
+  }
+  const board = dayBoard(rooms, bookings, today);
+  const list = (title, items, action) => `<section class="panel table-panel"><div class="panel-head"><div class="panel-title">${title} (${items.length})</div></div>${items.length ? `<div class="table-scroll"><table><tbody>${items.map(booking => `<tr><td>${guestCell(booking)}</td><td><strong>${esc(roomName(booking.roomId))}</strong></td><td>${stayCell(booking)}${booking.advance ? `<div class="muted-cell">${esc(t('Advance {amount}', { amount: money(booking.advance) }))}</div>` : ''}</td><td><div class="reminder-actions">${action(booking)}<button class="button secondary small-button" data-edit-booking="${esc(booking.id)}">${t('Edit')}</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${t('None')}</div>`}</section>`;
+  page.innerHTML = `${head}<section class="panel table-panel">${tabs}</section><section class="metrics">${metric(t('Occupancy tonight'), `${board.occupancy}%`, t('{free} rooms free', { free: board.free.length }), icons.calendar)}${metric(t('Arriving'), String(board.arrivals.length), t('To check in today'), icons.person)}${metric(t('Staying'), String(board.inHouse.length), t('Guests checked in'), icons.person)}${metric(t('To clean'), String(board.dirty.length), board.dirty.map(room => room.name).join(', ') || t('All rooms clean'), icons.service)}</section>${list(t('Check-outs due'), board.departures, booking => `<button class="button small-button" data-check-out="${esc(booking.id)}">${t('Check out & bill')}</button>`)}${list(t('Arriving today'), board.arrivals, booking => `<button class="button small-button" data-check-in="${esc(booking.id)}">${t('Check in')}</button>`)}${list(t('Staying now'), board.inHouse.filter(booking => !board.departures.includes(booking)), booking => `<button class="button secondary small-button" data-check-out="${esc(booking.id)}">${t('Check out & bill')}</button>`)}${list(t('Coming up'), board.upcoming.slice(0, 20), () => '')}${board.dirty.length ? `<section class="panel"><div class="panel-head"><div class="panel-title">${t('Rooms to clean')}</div></div><div class="reminder-actions">${board.dirty.map(room => `<button class="button secondary small-button" data-room-clean="${esc(room.id)}">${esc(t('Mark {room} clean', { room: room.name }))}</button>`).join('')}</div></section>` : ''}`;
+}
+function openRoomForm(room = null) {
+  if (planBlocked()) return;
+  const tariffs = data.products.filter(item => isService(item));
+  if (!tariffs.length) { toast(t('Add a room tariff product first, for example "Room rent - standard room (per night)" from the ready-made list.')); return; }
+  const preferred = tariffs.find(item => item.unit === 'Night') || tariffs[0];
+  const item = room || { name: '', productId: preferred.id, rate: price(preferred), beds: 2, status: 'Clean', note: '', order: (data.rooms || []).length + 1 };
+  const used = room && (data.bookings || []).some(booking => booking.roomId === room.id);
+  showModal(room ? t('Edit room') : t('Add room'), t('The room’s nights are billed with its tariff product at its rate.'), `<div class="form-grid"><div class="field"><label for="room-name">${t('Room name or number *')}</label><input id="room-name" name="name" required maxlength="40" value="${esc(item.name)}" placeholder="${esc(t('e.g. 101 or Garden cottage'))}"></div><div class="field"><label for="room-product">${t('Billed as *')}</label><select id="room-product" name="productId">${tariffs.sort((a, b) => Number(b.unit === 'Night') - Number(a.unit === 'Night')).map(entry => `<option value="${esc(entry.id)}" data-price="${price(entry)}" ${entry.id === item.productId ? 'selected' : ''}>${esc(entry.name)}</option>`).join('')}</select></div><div class="field"><label for="room-rate">${t('Rate per night (₹) *')}</label><input id="room-rate" name="rate" type="number" min="0" step="any" required value="${esc(String(item.rate))}"></div><div class="field"><label for="room-beds">${t('Beds')}</label><input id="room-beds" name="beds" type="number" min="1" max="50" step="1" value="${esc(String(item.beds))}"></div><div class="field"><label for="room-status">${t('Housekeeping')}</label><select id="room-status" name="status">${roomStatuses.map(status => `<option value="${status}" ${item.status === status ? 'selected' : ''}>${t(status)}</option>`).join('')}</select></div><div class="field"><label for="room-order">${t('Order')}</label><input id="room-order" name="order" type="number" step="1" value="${esc(String(item.order))}"></div><div class="field full"><label for="room-note">${t('Note')}</label><input id="room-note" name="note" maxlength="200" value="${esc(item.note)}" placeholder="${esc(t('e.g. AC, sea view, first floor'))}"></div>${room && !used ? `<div class="field full"><button class="button secondary danger-text" type="button" data-delete-room="${esc(room.id)}">${t('Delete room')}</button></div>` : ''}</div>`, t('Save room'), async values => {
+    const name = String(values.get('name') || '').trim();
+    if (!name) throw new Error(t('Enter the room name or number.'));
+    if ((data.rooms || []).some(entry => entry.id !== room?.id && entry.name.toLowerCase() === name.toLowerCase())) throw new Error(t('There is already a room with this name.'));
+    await save('rooms', [{ id: room?.id || newId('RM'), name, productId: String(values.get('productId')), rate: Number(values.get('rate')) || 0, beds: Number(values.get('beds')) || 1, status: String(values.get('status')), note: String(values.get('note') || ''), order: Number(values.get('order')) || 0 }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Room saved'));
+  });
+  const modal = document.getElementById('modal-root');
+  if (!room) modal.querySelector('#room-product').addEventListener('change', event => { modal.querySelector('#room-rate').value = event.target.selectedOptions[0].dataset.price || '0'; });
+}
+async function removeRoom(id) {
+  if (planBlocked()) return;
+  if (!confirm(t('Delete this room?'))) return;
+  try { await deleteLabourRecord(supabaseClient, profile.organization_id, 'rooms', id); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(t('Room deleted')); }
+  catch (error) { toast(errorMessage(error, t('Try again.'))); }
+}
+async function setRoomStatus(id, status, select) {
+  const room = (data.rooms || []).find(item => item.id === id);
+  if (!room) return;
+  if (planBlocked()) { if (select) select.value = room.status; return; }
+  try {
+    await save('rooms', [{ ...room, status }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    render(); toast(t('{room} marked {status}', { room: room.name, status: t(status).toLowerCase() }));
+  } catch (error) { if (select) select.value = room.status; toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+function openBookingForm(booking = null, preset = {}) {
+  if (planBlocked()) return;
+  const rooms = sortedRooms(data.rooms || []);
+  const today = isoToday();
+  const item = booking || { roomId: preset.roomId || rooms[0]?.id || '', customerId: '', checkIn: preset.date || today, checkOut: addDays(preset.date || today, 1), adults: 2, children: 0, status: 'Booked', advance: 0, idType: 'Aadhaar', idNumber: '', nationality: 'Indian', comingFrom: '', goingTo: '', purpose: '', note: '' };
+  const guests = data.customers.filter(entry => entry.id !== walkInCustomerId);
+  const closed = booking && (booking.status === 'Checked out' || booking.status === 'Cancelled');
+  const guestField = booking ? `<div class="field full"><label>${t('Guest')}</label><input value="${esc(`${customer(booking.customerId).name} · ${customer(booking.customerId).phone}`)}" disabled></div>` : `<div class="field full"><label for="booking-guest">${t('Guest *')}</label><select id="booking-guest" name="customerId"><option value="">${t('New guest (enter below)')}</option>${guests.map(entry => `<option value="${esc(entry.id)}">${esc(entry.name)} · ${esc(entry.phone)}</option>`).join('')}</select></div><div class="field new-guest"><label for="guest-name">${t('Guest name')}</label><input id="guest-name" name="guestName" maxlength="160"></div><div class="field new-guest"><label for="guest-phone">${t('Phone number')}</label><input id="guest-phone" name="guestPhone" type="tel" inputmode="tel" maxlength="18"></div><div class="field full new-guest"><label for="guest-address">${t('Address')}</label><input id="guest-address" name="guestAddress" maxlength="300"></div>`;
+  showModal(booking ? t('Booking') : t('New booking'), booking ? t(booking.status) : t('Hold a room for a guest. Check in when they arrive.'), `<div class="form-grid">${guestField}<div class="field"><label for="booking-room">${t('Room *')}</label><select id="booking-room" name="roomId">${rooms.map(room => `<option value="${esc(room.id)}" ${room.id === item.roomId ? 'selected' : ''}>${esc(room.name)} · ${money(room.rate)}</option>`).join('')}</select></div><div class="field"><label for="booking-advance">${t('Advance paid (₹)')}</label><input id="booking-advance" name="advance" type="number" min="0" step="any" value="${esc(String(item.advance || ''))}"></div><div class="field"><label for="booking-in">${t('Check-in *')}</label><input id="booking-in" name="checkIn" type="date" required value="${esc(item.checkIn)}"></div><div class="field"><label for="booking-out">${t('Check-out *')}</label><input id="booking-out" name="checkOut" type="date" required value="${esc(item.checkOut)}"></div><div class="field"><label for="booking-adults">${t('Adults')}</label><input id="booking-adults" name="adults" type="number" min="1" max="50" step="1" value="${esc(String(item.adults))}"></div><div class="field"><label for="booking-children">${t('Children')}</label><input id="booking-children" name="children" type="number" min="0" max="50" step="1" value="${esc(String(item.children))}"></div><div class="field"><label for="booking-id-type">${t('ID proof')}</label><select id="booking-id-type" name="idType">${idTypes.map(type => `<option value="${type}" ${item.idType === type ? 'selected' : ''}>${t(type)}</option>`).join('')}</select></div><div class="field"><label for="booking-id-number">${t('ID number')}</label><input id="booking-id-number" name="idNumber" maxlength="40" autocomplete="off" value="${esc(item.idNumber)}"></div><div class="field"><label for="booking-nationality">${t('Nationality')}</label><select id="booking-nationality" name="nationality">${nationalities.map(value => `<option value="${value}" ${item.nationality === value ? 'selected' : ''}>${t(value)}</option>`).join('')}</select></div><div class="field"><label for="booking-purpose">${t('Purpose of visit')}</label><input id="booking-purpose" name="purpose" maxlength="80" value="${esc(item.purpose)}" placeholder="${esc(t('e.g. Darshan, business, family'))}"></div><div class="field"><label for="booking-from">${t('Coming from')}</label><input id="booking-from" name="comingFrom" maxlength="80" value="${esc(item.comingFrom)}"></div><div class="field"><label for="booking-to">${t('Going to')}</label><input id="booking-to" name="goingTo" maxlength="80" value="${esc(item.goingTo)}"></div><div class="field full"><label for="booking-note">${t('Note')}</label><input id="booking-note" name="note" maxlength="200" value="${esc(item.note || '')}"></div>${booking && !closed ? `<div class="field full reminder-actions">${booking.status === 'Booked' ? `<button class="button secondary" type="button" data-check-in="${esc(booking.id)}">${t('Check in')}</button>` : `<button class="button secondary" type="button" data-check-out="${esc(booking.id)}">${t('Check out & bill')}</button>`}${booking.status === 'Booked' ? `<button class="button secondary danger-text" type="button" data-cancel-booking="${esc(booking.id)}">${t('Cancel booking')}</button>` : ''}</div>` : ''}${booking?.invoiceId ? `<div class="field full"><small>${esc(t('Billed on invoice {id}', { id: booking.invoiceId }))}</small></div>` : ''}</div>`, t('Save booking'), async values => {
+    const roomId = String(values.get('roomId'));
+    const checkIn = String(values.get('checkIn'));
+    const checkOut = String(values.get('checkOut'));
+    if (!(checkOut > checkIn)) throw new Error(t('Check-out must be after check-in.'));
+    if (!closed && clashes(data.bookings || [], roomId, checkIn, checkOut, booking?.id).length) throw new Error(t('{room} is already booked for some of these nights.', { room: roomName(roomId) }));
+    let customerId = booking?.customerId || String(values.get('customerId') || '');
+    if (!customerId) {
+      const name = String(values.get('guestName') || '').trim();
+      const phone = validPhone(String(values.get('guestPhone') || ''));
+      if (!name) throw new Error(t('Choose a guest or enter the new guest’s name.'));
+      if (!phone) throw new Error(t('Enter a valid mobile number and country code.'));
+      customerId = newId('C');
+      const guest = { id: customerId, name, phone, email: '', address: String(values.get('guestAddress') || ''), type: 'Residential', installed: '', purifier: '', notes: '', gstin: '', state: '' };
+      await save('customers', [guest]);
+      data.customers.unshift(guest);
+    }
+    await save('bookings', [{ ...(booking || {}), id: booking?.id || newId('BK'), roomId, customerId, checkIn, checkOut, adults: Number(values.get('adults')) || 1, children: Number(values.get('children')) || 0, status: booking?.status || 'Booked', advance: Number(values.get('advance')) || 0, idType: String(values.get('idType')), idNumber: String(values.get('idNumber') || '').trim(), nationality: String(values.get('nationality')), comingFrom: String(values.get('comingFrom') || ''), goingTo: String(values.get('goingTo') || ''), purpose: String(values.get('purpose') || ''), note: String(values.get('note') || '') }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Booking saved'));
+  });
+  const modal = document.getElementById('modal-root');
+  const guestSelect = modal.querySelector('#booking-guest');
+  if (guestSelect) {
+    const toggle = () => modal.querySelectorAll('.new-guest').forEach(field => { field.hidden = Boolean(guestSelect.value); });
+    guestSelect.addEventListener('change', toggle);
+    toggle();
+  }
+}
+async function checkInBooking(id) {
+  const booking = (data.bookings || []).find(item => item.id === id);
+  if (!booking || planBlocked()) return;
+  if (!booking.idNumber) { toast(t('Enter the guest’s ID proof number first, for the guest register.')); openBookingForm(booking); return; }
+  try {
+    await save('bookings', [{ ...booking, status: 'Checked in', checkedInAt: new Date().toISOString() }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('{guest} checked in to {room}', { guest: customer(booking.customerId).name, room: roomName(booking.roomId) }));
+  } catch (error) { toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+async function cancelBooking(id) {
+  const booking = (data.bookings || []).find(item => item.id === id);
+  if (!booking || planBlocked()) return;
+  if (!confirm(t('Cancel this booking? The room becomes free for these nights.'))) return;
+  try { await save('bookings', [{ ...booking, status: 'Cancelled' }]); data = await loadWorkspace(supabaseClient, profile); closeModal(); render(); toast(t('Booking cancelled')); }
+  catch (error) { toast(errorMessage(error, t('Save failed. Try again.'))); }
+}
+function openCheckOut(id) {
+  const booking = (data.bookings || []).find(item => item.id === id);
+  const room = booking && (data.rooms || []).find(item => item.id === booking.roomId);
+  if (!booking || !room || planBlocked()) return;
+  const today = isoToday();
+  // Leaving early or late bills the nights actually stayed.
+  const leaving = booking.checkOut > today && today > booking.checkIn ? today : booking.checkOut < today ? today : booking.checkOut;
+  const extras = data.products.filter(item => item.id !== room.productId);
+  const extraRow = index => `<div class="field"><label for="extra-${index}">${t('Extra charge')}</label><select id="extra-${index}" name="extra-${index}"><option value="">—</option>${extras.map(item => `<option value="${esc(item.id)}" data-price="${price(item)}">${esc(item.name)} · ${money(price(item))}</option>`).join('')}</select></div><div class="field"><label for="extra-qty-${index}">${t('Qty')}</label><input id="extra-qty-${index}" name="extra-qty-${index}" type="number" min="0" step="any" value="1"></div>`;
+  showModal(t('Check out & bill'), `${customer(booking.customerId).name} · ${room.name}`, `<div class="form-grid"><div class="field"><label for="checkout-date">${t('Check-out date')}</label><input id="checkout-date" name="checkOut" type="date" min="${esc(addDays(booking.checkIn, 1))}" value="${esc(leaving)}"></div><div class="field"><label>${t('Room')}</label><input value="${esc(`${product(room.productId).name} · ${money(room.rate)} ${t('per night')}`)}" disabled></div>${[0, 1, 2].map(extraRow).join('')}<div class="field"><label for="checkout-method">${t('Advance paid by')}</label><select id="checkout-method" name="method">${paymentMethods.map(method => `<option value="${method}">${t(method)}</option>`).join('')}</select><small>${booking.advance ? esc(t('The advance of {amount} is recorded as a payment on the invoice.', { amount: money(booking.advance) })) : esc(t('No advance was paid.'))}</small></div><div class="field"><label class="price-toggle"><input type="checkbox" name="gst" ${organization?.gstin ? 'checked' : 'disabled'}> ${t('Apply GST at each product’s rate')}</label></div></div>`, t('Make invoice'), async values => {
+    const checkOut = String(values.get('checkOut'));
+    if (!(checkOut > booking.checkIn)) throw new Error(t('Check-out must be after check-in.'));
+    const stay = { ...booking, checkOut };
+    const chosen = [0, 1, 2].map(index => ({ productId: String(values.get(`extra-${index}`) || ''), qty: Number(values.get(`extra-qty-${index}`)) || 0 })).filter(item => item.productId).map(item => ({ ...item, price: price(product(item.productId)) }));
+    const items = stayBill(stay, room, chosen);
+    const gst = values.has('gst');
+    const invoiceId = await createSalesDocument(supabaseClient, { type: 'Invoice', customerId: booking.customerId, date: today, due: today, items, gst });
+    if (booking.advance > 0 && invoiceId) {
+      const total = taxBreakup(items.map(item => ({ ...item, gst: product(item.productId).gst })), { gstEnabled: gst }).total;
+      await recordPayment(supabaseClient, { id: newId('PAY'), documentId: invoiceId, amount: Math.min(booking.advance, total), date: today, method: String(values.get('method')), note: t('Advance for the stay'), settles: booking.advance >= total - 0.5 });
+    }
+    await save('bookings', [{ ...stay, status: 'Checked out', checkedOutAt: new Date().toISOString(), invoiceId: String(invoiceId || '') }]);
+    await save('rooms', [{ ...room, status: 'Dirty' }]);
+    data = await loadWorkspace(supabaseClient, profile);
+    closeModal(); render(); toast(t('Invoice {id} made. {room} is marked for cleaning.', { id: invoiceId || '', room: room.name }));
+  });
+}
+function exportRegister() {
+  const month = stayMonth || isoToday().slice(0, 7);
+  const rows = guestRegister(data.bookings || [], `${month}-01`, `${month}-31`);
+  if (!rows.length) return;
+  downloadText({ name: `${organization?.name || 'tirufix'} guest register ${month}.csv`, text: `\uFEFF${registerCsv(rows, id => customer(id), roomName)}` });
 }
 // Labour (builders, interior, exterior and painting contractors): who worked each day and at which
 // site, the weekly pay sheet, and the workers with their daily wage. Owner only.
@@ -1894,6 +2066,29 @@ document.addEventListener('click', event => {
   if (stageDelete) removeStage(stageDelete);
   const stageBill = event.target.closest('[data-bill-stage]')?.dataset.billStage;
   if (stageBill) billStage(stageBill);
+  if (action === 'new-room') openRoomForm();
+  if (action === 'new-booking') openBookingForm();
+  if (action === 'export-register') exportRegister();
+  const stayTabValue = event.target.closest('[data-stay-tab]')?.dataset.stayTab;
+  if (stayTabValue) { stayTab = stayTabValue; renderStays(); }
+  const stayWeek = event.target.closest('[data-stay-week]')?.dataset.stayWeek;
+  if (stayWeek) { stayStart = addDays(stayStart || isoToday(), Number(stayWeek)); renderStays(); }
+  const roomEdit = event.target.closest('[data-edit-room]')?.dataset.editRoom;
+  if (roomEdit) openRoomForm((data.rooms || []).find(item => item.id === roomEdit));
+  const roomDelete = event.target.closest('[data-delete-room]')?.dataset.deleteRoom;
+  if (roomDelete) removeRoom(roomDelete);
+  const roomClean = event.target.closest('[data-room-clean]')?.dataset.roomClean;
+  if (roomClean) setRoomStatus(roomClean, 'Clean');
+  const bookCell = event.target.closest('[data-book-room]');
+  if (bookCell) openBookingForm(null, { roomId: bookCell.dataset.bookRoom, date: bookCell.dataset.bookDate });
+  const bookingEdit = event.target.closest('[data-edit-booking]')?.dataset.editBooking;
+  if (bookingEdit) openBookingForm((data.bookings || []).find(item => item.id === bookingEdit));
+  const checkIn = event.target.closest('[data-check-in]')?.dataset.checkIn;
+  if (checkIn) checkInBooking(checkIn);
+  const checkOut = event.target.closest('[data-check-out]')?.dataset.checkOut;
+  if (checkOut) openCheckOut(checkOut);
+  const bookingCancel = event.target.closest('[data-cancel-booking]')?.dataset.cancelBooking;
+  if (bookingCancel) cancelBooking(bookingCancel);
   const labourTabValue = event.target.closest('[data-labour-tab]')?.dataset.labourTab;
   if (labourTabValue) { labourTab = labourTabValue; renderLabour(); }
   const workerEdit = event.target.closest('[data-edit-worker]')?.dataset.editWorker;
@@ -1969,6 +2164,9 @@ document.addEventListener('click', event => {
 document.addEventListener('change', event => {
   const stageSelect = event.target.closest('[data-stage-status]');
   if (stageSelect) setStageStatus(stageSelect.dataset.stageStatus, stageSelect.value, stageSelect);
+  const roomSelect = event.target.closest('[data-room-status]');
+  if (roomSelect) setRoomStatus(roomSelect.dataset.roomStatus, roomSelect.value, roomSelect);
+  if (event.target.id === 'stay-month') { stayMonth = event.target.value; renderStays(); }
 });
 document.addEventListener('change', async event => {
   const select = event.target.closest('[data-doc-status]');

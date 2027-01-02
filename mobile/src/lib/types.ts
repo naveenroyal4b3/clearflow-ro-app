@@ -92,12 +92,17 @@ export type WorkspaceData = {
   workerPayments?: WorkerPayment[];
   // Project stages for each site (builders and contractors).
   stages?: ProjectStage[];
+  // Rooms and bookings (homestays, hotels and lodges).
+  rooms?: Room[];
+  bookings?: Booking[];
   feedback: Feedback[];
   accounts: Account[];
 };
 
 export type Delivery = { id: string; customerId: string; productId: string; date: string; qty: number; empties: number; note: string; documentId: string };
 export type ProjectStage = { id: string; customerId: string; name: string; start: string; end: string; status: string; doneOn: string; amount: number; order: number; note: string };
+export type Room = { id: string; name: string; productId: string; rate: number; beds: number; status: string; note: string; order: number };
+export type Booking = { id: string; roomId: string; customerId: string; checkIn: string; checkOut: string; adults: number; children: number; status: string; advance: number; idType: string; idNumber: string; nationality: string; comingFrom: string; goingTo: string; purpose: string; note: string; checkedInAt: string; checkedOutAt: string; invoiceId: string };
 export type Worker = { id: string; name: string; phone: string; skill: string; dailyWage: number; active: boolean };
 export type Attendance = { id: string; workerId: string; date: string; status: string; wage: number; customerId: string; note: string };
 export type WorkerPayment = { id: string; workerId: string; date: string; amount: number; kind: string; method: string; note: string };
