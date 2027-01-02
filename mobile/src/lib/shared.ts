@@ -102,6 +102,20 @@ type StaysModule = {
   guestRegister: (bookings: Booking[], from: string, to: string) => Booking[];
   registerCsv: (rows: Booking[], guest: (id: string) => { name: string; phone: string; address: string }, roomName: (id: string) => string) => string;
 };
+export type CartLine = { productId: string; qty: number; price: number; discount: number };
+type CounterModule = {
+  counterMethods: string[];
+  hasCounter: (types: string[]) => boolean;
+  cleanCode: (code: string) => string;
+  productByCode: <T extends { id: string; barcode?: string }>(products: T[], code: string) => T | null;
+  searchProducts: <T extends { id: string; name: string; barcode?: string; hsn?: string }>(products: T[], text: string, sold?: Record<string, number>, limit?: number) => T[];
+  soldCounts: (documents: { type: string; status?: string; items: { productId: string }[] }[]) => Record<string, number>;
+  addToCart: (cart: CartLine[], productId: string, price: number) => CartLine[];
+  setCartQty: (cart: CartLine[], productId: string, qty: number) => CartLine[];
+  cartCount: (cart: CartLine[]) => number;
+  shortStock: (cart: CartLine[], products: { id: string; category?: string; stock?: number | null }[]) => CartLine[];
+  changeDue: (total: number, given: number) => number;
+};
 type PaperAlert = { id: string; name: string; paper: string; until: string; expired: boolean };
 type TravelModule = {
   tripStatuses: string[];
@@ -246,6 +260,9 @@ export const { attendanceStatuses, workerPaymentKinds, labourTrades, dayValue, w
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const staysModule: StaysModule = require('../../../src/stays.js');
 export const { bookingStatuses, roomStatuses, idTypes, nationalities, stayTrades, nightsBetween, clashes, bookingOn, sortedRooms, roomCalendar, dayBoard, stayBill, guestRegister, registerCsv } = staysModule;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const counterModule: CounterModule = require('../../../src/counter.js');
+export const { counterMethods, hasCounter, cleanCode, productByCode, searchProducts, soldCounts, addToCart, setCartQty, cartCount, shortStock, changeDue } = counterModule;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const travelModule: TravelModule = require('../../../src/travel.js');
 export const { tripStatuses, billingModes, vehicleKinds, vehicleStatuses, travelTrades, vehiclePapers, tripDays, tripClashes, sortedVehicles, kmRun, billableKm, tripQty, tripBill, travelBoard, paperAlerts, tripsInMonth } = travelModule;

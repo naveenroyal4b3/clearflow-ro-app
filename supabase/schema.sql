@@ -2920,3 +2920,8 @@ begin
   end loop;
 end;
 $$;
+
+-- Product barcodes for counter billing. Also in upgrades/2027-01-09-barcodes.sql.
+
+alter table public.products add column if not exists barcode text check (barcode is null or length(barcode) between 1 and 64);
+create unique index if not exists products_barcode_idx on public.products (organization_id, barcode) where barcode is not null;

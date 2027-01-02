@@ -10,7 +10,7 @@ test('the template imports as two products', () => {
   assert.equal(headers, true);
   assert.deepEqual(errors, []);
   assert.equal(products.length, 2);
-  assert.deepEqual(products[1].product, { id: products[1].product.id, name: 'RO membrane 80 GPD', category: 'Spare parts', hsn: '84219900', gst: 18, unit: 'Nos', stock: 20, customer: 1450, technician: 1250, shop: 1100 });
+  assert.deepEqual(products[1].product, { id: products[1].product.id, name: 'RO membrane 80 GPD', category: 'Spare parts', hsn: '84219900', gst: 18, unit: 'Nos', stock: 20, customer: 1450, technician: 1250, shop: 1100, barcode: '' });
 });
 
 test('pasted Excel rows with other header names, rupee signs and commas', () => {
@@ -64,4 +64,11 @@ test('the same name twice keeps the later row', () => {
 
 test('quoted cells may hold commas, quotes and line breaks', () => {
   assert.deepEqual(splitRows('a,"b, c","say ""hi""","two\nlines"\r\n\r\nx,y'), [['a', 'b, c', 'say "hi"', 'two\nlines'], ['x', 'y']]);
+});
+
+test('a barcode column fills in each product’s barcode; an update without one keeps it', () => {
+  const existing = [{ id: 'P-9', name: 'Reynolds pen blue', category: 'Accessories', hsn: '9608', gst: 18, unit: 'Nos', stock: 5, customer: 10, technician: 10, shop: 9, barcode: '8901234567890' }];
+  const { products } = parsePriceList('Name,Price,EAN\nClassmate notebook,60,8901425 123456\nReynolds pen blue,12,', { existing });
+  assert.equal(products[0].product.barcode, '8901425123456');
+  assert.equal(products[1].product.barcode, '8901234567890');
 });

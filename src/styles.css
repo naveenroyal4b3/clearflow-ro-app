@@ -134,7 +134,7 @@ button { cursor: pointer; }
 }
 .account-language { margin-bottom: 15px; }
 .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 27px 17px 18px; background: #fff; border-right: 1px solid var(--line); z-index: 4; }
+.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 27px 17px 18px; background: #fff; border-right: 1px solid var(--line); z-index: 4; overflow-y: auto; }
 .brand { display: flex; gap: 11px; align-items: center; padding: 0 12px; margin-bottom: 42px; }
 .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px 12px 12px 4px; background: var(--teal); color: white; }
 .brand-mark svg { width: 21px; height: 21px; }
@@ -469,3 +469,23 @@ td strong { color: #364640; font-size: 10px; font-weight: 700; }
 .week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
 .week-bar label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .week-bar input[type="month"] { height: 36px; padding: 0 10px; border: 1px solid var(--line, #dfe5e1); border-radius: 8px; font: inherit; }
+
+/* Counter billing: products to tap on the left, the bill on the right. */
+.counter { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 15px; align-items: start; }
+.counter-items, .counter-bill { padding: 16px; }
+.counter-bill { position: sticky; top: 12px; }
+.counter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.counter-tile { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; min-height: 64px; }
+.counter-tile:hover, .counter-tile:focus-visible { border-color: var(--teal); background: var(--teal-pale, #eef7f5); }
+.counter-tile strong { font-size: 13px; line-height: 1.3; }
+.counter-tile span { font-size: 12px; color: var(--muted); }
+.counter-lines td { padding: 8px 6px; vertical-align: middle; }
+.counter-qty { width: 70px; }
+.money-cell { text-align: right; white-space: nowrap; font-weight: 600; }
+.method-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.counter-change { font-size: 20px; color: var(--teal); }
+.counter-total { width: auto; margin: 12px 0 14px; font-size: 12px; }
+.counter-total .grand { font-size: 20px; }
+.counter-bill .panel-head { padding: 0 0 10px; }
+.counter-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 900px) { .counter { grid-template-columns: 1fr; } .counter-bill { position: static; } }

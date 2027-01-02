@@ -100,6 +100,7 @@ export async function loadWorkspace(client, profile) {
       stock: ['owner', 'technician'].includes(profile.role) ? Number(item.stock) : null,
       gst: Number(item.gst_rate),
       image: item.image_path || '',
+      barcode: item.barcode || '',
       ...(priceByProduct.get(item.id) || {})
     })),
     jobs: jobs.map(item => ({
@@ -234,6 +235,7 @@ export async function saveWorkspaceRecords(client, profile, collection, records,
       stock: Number(item.stock) || 0,
       gst_rate: Number(item.gst) || 0,
       image_path: item.image || null,
+      barcode: String(item.barcode || '').trim().slice(0, 64) || null,
       active: true
     })), { onConflict: 'organization_id,id' });
     if (result.error) throw result.error;

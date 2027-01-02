@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { BarcodeScanner } from '@/components/BarcodeScanner';
 import { Chips } from '@/components/Chips';
 import { useReadOnlyReason } from '@/components/PlanNotice';
 import { ProductImage } from '@/components/ProductImage';
@@ -22,7 +23,7 @@ msg('Purifiers'); msg('Materials'); msg('Spare parts'); msg('Accessories'); msg(
 const units = productUnits.map(value => ({ value, label: value }));
 // The GST rates in use; a product saved with another rate keeps it as an extra choice.
 const gstRates = ['0', '5', '12', '18', '28'];
-type Form = { name: string; category: string; description: string; hsn: string; unit: string; customer: string; technician: string; shop: string; stock: string; gst: string };
+type Form = { name: string; category: string; description: string; hsn: string; unit: string; customer: string; technician: string; shop: string; stock: string; gst: string; barcode: string };
 
 const isAmount = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
 
@@ -36,8 +37,9 @@ export default function EditProduct() {
   const [form, setForm] = useState<Form>({
     name: existing?.name || template?.name || '', category: existing?.category || template?.category || 'Purifiers', description: existing?.description || '', hsn: existing?.hsn || template?.hsn || '',
     unit: existing?.unit || template?.unit || 'Nos', customer: String(existing?.customer ?? ''), technician: String(existing?.technician ?? ''), shop: String(existing?.shop ?? ''),
-    stock: String(existing?.stock ?? 0), gst: String(existing?.gst ?? template?.gst ?? 18)
+    stock: String(existing?.stock ?? 0), gst: String(existing?.gst ?? template?.gst ?? 18), barcode: existing?.barcode || ''
   });
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState('');
   // A newly taken or chosen photo (uploaded on save), or removed: true to drop the saved one.
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
@@ -80,8 +82,9 @@ export default function EditProduct() {
     }
     const next: Product = {
       id: productId, name: form.name.trim(), category: form.category, description: form.description.trim(), hsn: form.hsn.trim(), unit: form.unit,
-      customer: Number(form.customer), technician: Number(form.technician), shop: Number(form.shop), stock: service ? 0 : Number(form.stock), gst: Number(form.gst), image
+      customer: Number(form.customer), technician: Number(form.technician), shop: Number(form.shop), stock: service ? 0 : Number(form.stock), gst: Number(form.gst), image, barcode: form.barcode.trim()
     };
+    if (next.barcode && data.products.some(item => item.id !== productId && item.barcode && item.barcode.replace(/\W/g, '').toUpperCase() === next.barcode?.replace(/\W/g, '').toUpperCase())) { setError(t('Another product already has this barcode.')); return; }
     try {
       await saveWorkspaceRecords(supabase, profile, 'products', [next]);
     } catch (saveError) {
@@ -118,6 +121,11 @@ export default function EditProduct() {
           <Chips label={t('Category')} options={categories} value={form.category} onChange={set('category')} />
         </View>
         <Field label={t('Description')} value={form.description} onChangeText={set('description')} />
+        <View style={local.row}>
+          <View style={local.wide}><Field label={t('Barcode')} value={form.barcode} onChangeText={set('barcode')} maxLength={64} autoCapitalize="characters" placeholder={t('Scan or type the code on the pack')} /></View>
+          <View style={[ui.flex, { justifyContent: 'flex-end' }]}><Button label={t('Scan')} variant="secondary" onPress={() => setScanning(true)} /></View>
+        </View>
+        <BarcodeScanner visible={scanning} onClose={() => setScanning(false)} onScan={code => { setScanning(false); set('barcode')(code); }} />
         <View style={local.row}>
           <View style={local.wide}><Field label={t('HSN / SAC code')} value={form.hsn} onChangeText={set('hsn')} keyboardType="number-pad" maxLength={8} placeholder={t('e.g. 8421')} /></View>
           <View style={ui.flex}><Select label={t('Unit')} value={form.unit} options={units} onChange={set('unit')} /></View>

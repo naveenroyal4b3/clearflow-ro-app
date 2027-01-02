@@ -39,7 +39,14 @@ const config: ExpoConfig = {
       photosPermission: 'Allow $(PRODUCT_NAME) to open your photos so you can choose a product photo.',
       microphonePermission: false
     }],
-    // Taking a photo is optional, so devices without a camera can still install the app.
+    // Barcode scanning at the counter and in the catalogue (the same camera permission; no sound).
+    ['expo-camera', {
+      cameraPermission: 'Allow $(PRODUCT_NAME) to use the camera to scan barcodes and take product photos.',
+      microphonePermission: false,
+      recordAudioAndroid: false,
+      barcodeScannerEnabled: true
+    }],
+    // Taking a photo or scanning is optional, so devices without a camera can still install the app.
     './plugins/optional-camera',
     // The app name in every language, so Google Play's machine translations of the old name aren't used.
     './plugins/app-name-every-language',
