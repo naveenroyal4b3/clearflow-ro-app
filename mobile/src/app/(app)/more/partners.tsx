@@ -60,7 +60,7 @@ export default function Partners() {
             {error ? <Notice tone="error">{error}</Notice> : null}
             <Chips label="Month" options={months.map(item => item.key)} value={month} onChange={setMonth} format={key => months.find(item => item.key === key)?.label || key} />
             <Text style={local.total}>{`${money(due)} due for ${label}`}</Text>
-            <Text style={local.note}>{`${commissionRules.share * 100}% of each payment a partner's business makes in its first ${commissionRules.months} months, counted in the month it was paid. Pay by the 10th of the next month.`}</Text>
+            <Text style={local.note}>{`${commissionRules.share * 100}% of the first payment of each business a partner brings in (renewals earn nothing), counted in the month it was paid. Pay by the 10th of the next month.`}</Text>
           </View>
         }
         ListEmptyComponent={loading ? undefined : <Empty text="No partners yet. Mark one in Supabase (organizations.is_partner = true); the businesses they bring in then show here." />}

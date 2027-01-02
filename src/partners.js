@@ -1,9 +1,9 @@
 // @ts-check
-// Commission for Business Development Partners, as in the partner agreement: for each business that
-// signed up with a partner's referral code, a share of every subscription payment it makes in its
-// first 12 months. There is no one-time amount. Used by the TiruFix team's Partners screen.
+// Commission for Business Development Partners: for each business that signed up with a partner's
+// referral code, a share of its first subscription payment only. Renewals and later payments earn
+// nothing, and there is no fixed one-time amount. Used by the TiruFix team's Partners screen.
 
-export const commissionRules = { share: 0.2, months: 12 };
+export const commissionRules = { share: 0.2 };
 
 const round2 = (/** @type {number} */ value) => Math.round(value * 100) / 100;
 
@@ -28,12 +28,9 @@ export function businessCommission(row, now) {
   let status = new Date(row.trial_ends_at) > now ? 'Trial' : 'Trial ended';
   if (firstPaid) {
     status = paidUntil && paidUntil > now ? 'Paying' : 'Lapsed';
-    // Payments count for the business's first 12 months.
-    const shareEnds = new Date(firstPaid);
-    shareEnds.setMonth(shareEnds.getMonth() + commissionRules.months);
-    for (const payment of row.payments || []) {
-      if (new Date(payment.paid_at) < shareEnds) lines.push({ amount: round2(Number(payment.amount) * commissionRules.share), on: payment.paid_at.slice(0, 10), note: `${Math.round(commissionRules.share * 100)}% of ₹${Number(payment.amount)}` });
-    }
+    // Only the business's first payment earns commission.
+    const first = [...(row.payments || [])].sort((a, b) => a.paid_at.localeCompare(b.paid_at))[0];
+    if (first) lines.push({ amount: round2(Number(first.amount) * commissionRules.share), on: first.paid_at.slice(0, 10), note: `${Math.round(commissionRules.share * 100)}% of the first payment, ₹${Number(first.amount)}` });
   }
   const paidTotal = round2((row.payments || []).reduce((sum, payment) => sum + Number(payment.amount), 0));
   return { row, status, lines, paidTotal, earned: round2(lines.reduce((sum, line) => sum + line.amount, 0)) };
