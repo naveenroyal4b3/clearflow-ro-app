@@ -1205,4 +1205,9 @@ export default {
   "Choose the site.": "సైట్ ఎంచుకోండి.",
   "Bill this stage": "ఈ దశకు బిల్ చేయండి",
   "Alerts": "హెచ్చరికలు",
+  "Homestays, hotels & lodges": "హోమ్‌స్టేలు, హోటళ్లు, లాడ్జీలు",
+  "Travels, tours & cabs": "ట్రావెల్స్, టూర్లు, క్యాబ్‌లు",
+  "Night": "రాత్రి",
+  "Km": "కి.మీ",
+  "Person": "వ్యక్తి",
 };

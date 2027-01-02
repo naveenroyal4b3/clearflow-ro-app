@@ -1205,4 +1205,9 @@ export default {
   "Choose the site.": "साइट चुनें।",
   "Bill this stage": "इस स्टेज का बिल बनाएं",
   "Alerts": "अलर्ट",
+  "Homestays, hotels & lodges": "होमस्टे, होटल और लॉज",
+  "Travels, tours & cabs": "ट्रैवल्स, टूर और टैक्सी",
+  "Night": "रात",
+  "Km": "किमी",
+  "Person": "व्यक्ति",
 };

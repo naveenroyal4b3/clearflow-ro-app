@@ -26,6 +26,11 @@
 // Groceries and daily needs: the rates from September 2025 (packed staples, oils, tea, biscuits,
 // soaps and toothpaste 5%; salt, milk, eggs and bread nil; detergents and cleaners 18%). Loose,
 // unlabelled staples are nil: the store changes the rate for those.
+// Homestays, hotels and lodges (January 2027): rooms (9963) at 5% without input tax credit when the
+// tariff is up to ₹7,500 a night, 18% above; food served at such hotels 5%; laundry and hall rent 18%.
+// Travels and tours: cab, bus and tempo traveller hire with driver (9966) and passenger transport
+// (9964) at 5% without input tax credit; tour operators (9985) at 5%; booking and visa services 18%.
+// Check these rates (and the input tax credit choice) with the accountant.
 /** @type {import('./catalog.js').CatalogItem[]} */
 export default [
   {"brand":"A. O. Smith","name":"A. O. Smith Intelli UV","category":"Purifiers","hsn":"84212120","gst":18,"unit":"Nos"},
@@ -786,5 +791,33 @@ export default [
   {"brand":"Generic","name":"Dishwash bar","category":"Groceries","hsn":"34022090","gst":18,"unit":"Nos"},
   {"brand":"Generic","name":"Floor cleaner 1 L","category":"Groceries","hsn":"34022090","gst":18,"unit":"Nos"},
   {"brand":"Generic","name":"Agarbatti packet","category":"Groceries","hsn":"33074100","gst":5,"unit":"Pkt"},
-  {"brand":"Generic","name":"Home delivery charges","category":"Services","hsn":"9968","gst":18,"unit":"Nos"}
+  {"brand":"Generic","name":"Home delivery charges","category":"Services","hsn":"9968","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Room rent - standard room (per night)","category":"Services","hsn":"9963","gst":5,"unit":"Night"},
+  {"brand":"Generic","name":"Room rent - AC / deluxe room (per night)","category":"Services","hsn":"9963","gst":5,"unit":"Night"},
+  {"brand":"Generic","name":"Room rent - tariff above Rs 7,500 (per night)","category":"Services","hsn":"9963","gst":18,"unit":"Night"},
+  {"brand":"Generic","name":"Homestay - whole house (per night)","category":"Services","hsn":"9963","gst":5,"unit":"Night"},
+  {"brand":"Generic","name":"Dormitory bed (per night)","category":"Services","hsn":"9963","gst":5,"unit":"Night"},
+  {"brand":"Generic","name":"Extra bed (per night)","category":"Services","hsn":"9963","gst":5,"unit":"Night"},
+  {"brand":"Generic","name":"Early check-in / late check-out charges","category":"Services","hsn":"9963","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Breakfast (per person)","category":"Services","hsn":"9963","gst":5,"unit":"Person"},
+  {"brand":"Generic","name":"Lunch / dinner meals (per person)","category":"Services","hsn":"9963","gst":5,"unit":"Person"},
+  {"brand":"Generic","name":"Room service food and beverages","category":"Services","hsn":"9963","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Laundry service (per piece)","category":"Services","hsn":"9997","gst":18,"unit":"Pcs"},
+  {"brand":"Generic","name":"Banquet / conference hall rent (per day)","category":"Services","hsn":"9972","gst":18,"unit":"Day"},
+  {"brand":"Generic","name":"Airport / railway station pickup and drop","category":"Services","hsn":"9964","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Car rental with driver (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Car rental with driver - local 8 hrs / 80 km","category":"Services","hsn":"9966","gst":5,"unit":"Day"},
+  {"brand":"Generic","name":"Outstation trip - sedan (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Outstation trip - SUV / Innova (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Tempo traveller rental (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Bus rental with driver (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Extra km charges (per km)","category":"Services","hsn":"9966","gst":5,"unit":"Km"},
+  {"brand":"Generic","name":"Cab extra hours (per hour)","category":"Services","hsn":"9966","gst":5,"unit":"Hour"},
+  {"brand":"Generic","name":"Driver bata / night allowance (per day)","category":"Services","hsn":"9966","gst":5,"unit":"Day"},
+  {"brand":"Generic","name":"Toll and parking charges","category":"Services","hsn":"9966","gst":5,"unit":"Nos"},
+  {"brand":"Generic","name":"Tour package (per person)","category":"Services","hsn":"9985","gst":5,"unit":"Person"},
+  {"brand":"Generic","name":"Pilgrimage tour package (per person)","category":"Services","hsn":"9985","gst":5,"unit":"Person"},
+  {"brand":"Generic","name":"Hotel booking service charges","category":"Services","hsn":"9985","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Train / bus / flight ticket booking charges","category":"Services","hsn":"9985","gst":18,"unit":"Nos"},
+  {"brand":"Generic","name":"Visa and passport assistance charges","category":"Services","hsn":"9985","gst":18,"unit":"Nos"}
 ];

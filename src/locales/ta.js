@@ -1205,4 +1205,9 @@ export default {
   "Choose the site.": "தளத்தைத் தேர்வு செய்யவும்.",
   "Bill this stage": "இந்தக் கட்டத்தை பில் செய்",
   "Alerts": "அறிவிப்புகள்",
+  "Homestays, hotels & lodges": "ஹோம்ஸ்டே, ஹோட்டல், லாட்ஜ்",
+  "Travels, tours & cabs": "டிராவல்ஸ், டூர், கேப்",
+  "Night": "இரவு",
+  "Km": "கி.மீ",
+  "Person": "நபர்",
 };
