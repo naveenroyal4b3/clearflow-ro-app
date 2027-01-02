@@ -55,7 +55,7 @@ export type PartnerSaleRow = {
 type CommissionLine = { amount: number; on: string; note: string };
 type BusinessCommission = { row: PartnerSaleRow; status: string; lines: CommissionLine[]; paidTotal: number; earned: number; due: number };
 type PartnersModule = {
-  commissionRules: { share: number; months: number };
+  commissionRules: { share: number };
   partnerSales: (rows: PartnerSaleRow[], month: string, now?: Date) => { id: string; name: string; code: string; phone: string; businesses: BusinessCommission[]; due: number; earned: number; paying: number; trials: number }[];
 };
 type DeliveriesModule = {

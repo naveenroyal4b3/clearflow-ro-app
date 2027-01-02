@@ -25,16 +25,17 @@ test('a business that stopped paying keeps what it earned, and earns no more', (
   assert.equal(result.earned, 39.8);
 });
 
-test('monthly payments earn 20% each for 12 months from the first payment', () => {
+test('only the first payment earns commission; renewals earn nothing', () => {
   const payments = Array.from({ length: 14 }, (_, index) => {
     const date = new Date(Date.UTC(2027, index, 10, 9));
     return { id: `pay_${index}`, amount: 199, paid_at: date.toISOString() };
   });
   const sale = row({ first_paid_at: payments[0].paid_at, paid_until: '2028-03-13T00:00:00Z', plan_interval: 'monthly', payments });
   const result = businessCommission(sale, new Date('2028-03-20T00:00:00Z'));
-  assert.equal(result.lines.length, 12);
-  assert.equal(result.earned, 477.6);
-  assert.equal(partnerSales([sale], '2027-06', new Date('2028-03-20T00:00:00Z'))[0].due, 39.8);
+  assert.equal(result.lines.length, 1);
+  assert.equal(result.earned, 39.8);
+  assert.equal(partnerSales([sale], '2027-01', new Date('2028-03-20T00:00:00Z'))[0].due, 39.8);
+  assert.equal(partnerSales([sale], '2027-06', new Date('2028-03-20T00:00:00Z'))[0].due, 0);
 });
 
 test('partners are listed with their trials, paying businesses and businesses', () => {
