@@ -19,7 +19,9 @@ export const trades = [
   ['construction', 'Construction'],
   ['homeservices', 'Home services'],
   ['water', 'Packaged drinking water'],
-  ['grocery', 'General & provisional store']
+  ['grocery', 'General & provisional store'],
+  ['stays', 'Homestays, hotels & lodges'],
+  ['travel', 'Travels, tours & cabs']
 ];
 export const tradeKeys = trades.map(([key]) => key);
 
@@ -48,8 +50,12 @@ const serviceRules = [
   ['construction', /brickwork|plaster|rcc|construction|mason|helper|excavation|site supervision|borewell/],
   ['homeservices', /pest|cleaning/],
   ['water', /water jar|dispenser/],
-  ['grocery', /home delivery/]
+  ['grocery', /home delivery/],
+  ['stays', /per night|check-in|breakfast|meals|room service|laundry|banquet|pickup/],
+  ['travel', /per km|outstation|tour package|ticket booking|booking service|driver bata|toll and parking|cab |tempo|bus rental|car rental|visa|pickup/]
 ];
+// Stays and travel businesses do not do site visits, installation or AMC work.
+const generalTrades = tradeKeys.filter(key => key !== 'stays' && key !== 'travel');
 
 /**
  * The trades a product fits.
@@ -60,7 +66,7 @@ export function tradesOf(item) {
   if (item.category === 'Services') {
     const text = item.name.toLowerCase();
     const matched = serviceRules.filter(([, pattern]) => pattern.test(text)).map(([key]) => key);
-    return matched.length ? matched : tradeKeys;
+    return matched.length ? matched : generalTrades;
   }
   const group = applianceGroup(item);
   // Water plants use RO spare parts, commercial plants and dispensers, not home purifier models.

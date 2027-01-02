@@ -1205,4 +1205,9 @@ export default {
   "Choose the site.": "ಸೈಟ್ ಆಯ್ಕೆಮಾಡಿ.",
   "Bill this stage": "ಈ ಹಂತಕ್ಕೆ ಬಿಲ್ ಮಾಡಿ",
   "Alerts": "ಎಚ್ಚರಿಕೆಗಳು",
+  "Homestays, hotels & lodges": "ಹೋಮ್‌ಸ್ಟೇ, ಹೋಟೆಲ್, ಲಾಡ್ಜ್",
+  "Travels, tours & cabs": "ಟ್ರಾವೆಲ್ಸ್, ಟೂರ್, ಕ್ಯಾಬ್",
+  "Night": "ರಾತ್ರಿ",
+  "Km": "ಕಿ.ಮೀ",
+  "Person": "ವ್ಯಕ್ತಿ",
 };

@@ -14,7 +14,7 @@ import items from './catalog-data.js';
 export const productCategories = ['Purifiers', 'Materials', 'Groceries', 'Spare parts', 'Accessories', 'Services'];
 
 // Units a product is sold in; the GST portal's codes for them are in gstr1.js.
-export const productUnits = ['Nos', 'Pcs', 'Set', 'Box', 'Kg', 'Ton', 'Ltr', 'Mtr', 'Ft', 'Rft', 'Sq ft', 'Sq m', 'Cu ft', 'Cu m', 'Pkt', 'Roll', 'Bag', 'Pair', 'Hour', 'Day', 'Visit'];
+export const productUnits = ['Nos', 'Pcs', 'Set', 'Box', 'Kg', 'Ton', 'Ltr', 'Mtr', 'Ft', 'Rft', 'Sq ft', 'Sq m', 'Cu ft', 'Cu m', 'Pkt', 'Roll', 'Bag', 'Pair', 'Hour', 'Day', 'Night', 'Km', 'Person', 'Visit'];
 
 /** A service keeps no stock. @param {{ category?: string }} product */
 export const isService = product => product?.category === 'Services';

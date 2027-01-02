@@ -1205,4 +1205,9 @@ export default {
   "Choose the site.": "സൈറ്റ് തിരഞ്ഞെടുക്കുക.",
   "Bill this stage": "ഈ ഘട്ടം ബിൽ ചെയ്യുക",
   "Alerts": "അറിയിപ്പുകൾ",
+  "Homestays, hotels & lodges": "ഹോംസ്റ്റേ, ഹോട്ടൽ, ലോഡ്ജ്",
+  "Travels, tours & cabs": "ട്രാവൽസ്, ടൂർ, ടാക്സി",
+  "Night": "രാത്രി",
+  "Km": "കി.മീ",
+  "Person": "ആൾ",
 };
