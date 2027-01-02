@@ -12,7 +12,7 @@ export const priceListTemplate = [
   'RO membrane 80 GPD,Spare part,84219900,18,1450,1250,1100,20,Nos'
 ].join('\r\n');
 
-const columns = /** @type {const} */ (['name', 'category', 'hsn', 'gst', 'customer', 'technician', 'shop', 'stock', 'unit']);
+const columns = /** @type {const} */ (['name', 'category', 'hsn', 'gst', 'customer', 'technician', 'shop', 'stock', 'unit', 'barcode']);
 // Header words for each column, lower-case without spaces or symbols.
 const headerNames = {
   name: ['name', 'productname', 'product', 'item', 'itemname', 'model', 'particulars', 'description'],
@@ -23,7 +23,8 @@ const headerNames = {
   technician: ['technicianprice', 'technician', 'techprice'],
   shop: ['shopprice', 'shop', 'dealerprice', 'wholesaleprice', 'wholesale', 'b2bprice'],
   stock: ['stock', 'qty', 'quantity', 'openingstock', 'instock'],
-  unit: ['unit', 'uom', 'units']
+  unit: ['unit', 'uom', 'units'],
+  barcode: ['barcode', 'ean', 'eancode', 'upc', 'itemcode', 'sku', 'skucode']
 };
 const key = value => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
 
@@ -119,7 +120,8 @@ export function parsePriceList(text, { existing = [], catalogItem = () => undefi
       stock: 0,
       customer,
       technician: price('technician'),
-      shop: price('shop')
+      shop: price('shop'),
+      barcode: cell('barcode').replace(/\s+/g, '').slice(0, 64) || current?.barcode || ''
     };
     // Services keep no stock; an update without a stock column keeps the stock there is.
     product.stock = product.category === 'Services' ? 0 : cell('stock') === '' && current ? current.stock : stock;

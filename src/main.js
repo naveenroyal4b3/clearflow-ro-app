@@ -11,6 +11,7 @@ import { addMonths, amcActive, amcRenewal, amcRenewals, amountDue, amountPaid, f
 import { gstr1 } from './gstr1.js';
 import { referralProgress } from './referrals.js';
 import { projectList, projectProgress, sectionQuotation, stageBar, stageStatuses, stageTemplate, stagesOf } from './projects.js';
+import { addToCart, cartCount, changeDue, cleanCode, counterMethods, hasCounter, productByCode, searchProducts, setCartQty, shortStock, soldCounts } from './counter.js';
 import { billingModes, paperAlerts, sortedVehicles, travelBoard, travelTrades, tripClashes, tripDays, tripBill, tripsInMonth, vehicleKinds, vehiclePapers, vehicleStatuses } from './travel.js';
 import { clashes, dayBoard, guestRegister, idTypes, nationalities, nightsBetween, registerCsv, roomCalendar, roomStatuses, sortedRooms, stayBill, stayTrades } from './stays.js';
 import { addDays, attendanceStatuses, labourTrades, paySheet, paySheetText, weekStart, workerBalance, workerPaymentKinds } from './labour.js';
@@ -66,7 +67,7 @@ msg('New'); msg('In review'); msg('Planned'); msg('Resolved'); msg('Closed');
 msg('Site visit / measurement'); msg('Painting work'); msg('Electrical work'); msg('Plumbing work'); msg('Carpentry / interior work'); msg('Civil / construction work'); msg('Fabrication work'); msg('Installation'); msg('Uninstallation'); msg('Repair'); msg('Service / cleaning'); msg('Gas refill'); msg('Filter replacement'); msg('Routine maintenance'); msg('Quarterly maintenance'); msg('Low water flow'); msg('Other');
 // Price tiers, shown lower-case inside sentences.
 msg('customer'); msg('technician'); msg('shop');
-const viewTitles = { overview: msg('Overview'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), stays: msg('Rooms'), travel: msg('Trips'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
+const viewTitles = { overview: msg('Overview'), counter: msg('Counter'), customers: msg('Customers'), jobs: msg('Service jobs'), sales: msg('Sales & invoices'), catalog: msg('Product catalogue'), deliveries: msg('Deliveries'), labour: msg('Labour'), projects: msg('Projects'), stays: msg('Rooms'), travel: msg('Trips'), amc: msg('AMC contracts'), purchases: msg('Purchases'), accounts: msg('Accounts & access'), feedback: msg('Feedback') };
 const emptyData = { customers: [], jobs: [], products: [], accounts: [], documents: [], feedback: [], amc: [], suppliers: [], purchases: [] };
 const environment = import.meta.env;
 const supabaseUrl = environment.VITE_SUPABASE_URL || '';
@@ -112,6 +113,12 @@ let projectId = '';
 let stayTab = 'Today';
 let stayStart = '';
 let stayMonth = '';
+let counterCart = [];
+let counterSearch = '';
+let counterCustomer = '';
+let counterMethod = 'Cash';
+let counterGiven = '';
+let counterGst = null;
 let travelTab = 'Today';
 let travelMonth = '';
 let labourDate = '';
@@ -390,7 +397,7 @@ function showWorkspace() {
 }
 function updateRoleAccess() {
   const allowedViews = {
-    owner: ['overview', 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), ...(isStaysBusiness() ? ['stays'] : []), ...(isTravelBusiness() ? ['travel'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
+    owner: ['overview', ...(isCounterBusiness() ? ['counter'] : []), 'customers', 'jobs', 'sales', 'catalog', ...(isWaterBusiness() ? ['deliveries'] : []), ...(isLabourBusiness() ? ['projects', 'labour'] : []), ...(isStaysBusiness() ? ['stays'] : []), ...(isTravelBusiness() ? ['travel'] : []), 'amc', 'purchases', 'accounts', 'feedback'],
     technician: ['overview', 'jobs', 'catalog', 'feedback'],
     shop: ['overview', 'catalog', 'feedback'],
     customer: ['overview', 'jobs', 'catalog', 'sales', 'feedback']
@@ -559,6 +566,7 @@ function render() {
   if (view === 'projects') renderProjects();
   if (view === 'stays') renderStays();
   if (view === 'travel') renderTravel();
+  if (view === 'counter') renderCounter();
   if (view === 'accounts') renderAccounts();
   if (view === 'feedback') renderFeedback();
   const notice = planNotice();
@@ -1672,6 +1680,98 @@ function exportRegister() {
   if (!rows.length) return;
   downloadText({ name: `${organization?.name || 'tirufix'} guest register ${month}.csv`, text: `\uFEFF${registerCsv(rows, id => customer(id), roomName)}` });
 }
+// Counter billing (shops, restaurants, salons, stationery): scan a barcode, type a code or name, or
+// tap a product to add it; take cash, UPI or card (or bill on credit) and print the bill. The bill
+// is saved as an invoice with its payment. A code not found can be linked to a product. Owner only.
+const isCounterBusiness = () => hasCounter(organization?.business_types || []);
+function counterProducts() { return data.products.filter(item => price(item, 'customer') > 0 || item.category === 'Services'); }
+function renderCounter() {
+  const people = data.customers.filter(entry => entry.id !== walkInCustomerId);
+  if (!counterCustomer || (counterCustomer !== walkInCustomerId && !people.some(entry => entry.id === counterCustomer))) counterCustomer = walkInCustomerId;
+  if (counterGst === null) counterGst = Boolean(organization?.gstin);
+  page.innerHTML = `${pageHead(t('Counter billing'), t('Counter'), t('Scan or tap items, take the payment and print the bill.'))}<div class="counter"><section class="panel counter-items"><div class="field"><label for="counter-scan">${t('Scan barcode or search')}</label><input id="counter-scan" autocomplete="off" value="${esc(counterSearch)}" placeholder="${esc(t('Scan, or type a name or code and press Enter'))}"></div><div class="counter-grid" id="counter-grid"></div></section><section class="panel counter-bill" id="counter-bill"></section></div>`;
+  drawCounterTiles();
+  drawCounterBill();
+  document.getElementById('counter-scan').focus();
+}
+function drawCounterTiles() {
+  const grid = document.getElementById('counter-grid');
+  if (!grid) return;
+  const items = searchProducts(counterProducts(), counterSearch, soldCounts(data.documents), 40);
+  grid.innerHTML = items.length ? items.map(item => `<button class="counter-tile" type="button" data-counter-add="${esc(item.id)}"><strong>${esc(item.name)}</strong><span>${money(price(item, 'customer'))}${item.category !== 'Services' && typeof item.stock === 'number' ? ` · ${esc(t('{stock} in stock', { stock: item.stock }))}` : ''}</span></button>`).join('') : `<div class="empty">${data.products.length ? t('No product matches. Scan again or add the product in the catalogue.') : t('Add products to the catalogue first.')}</div>`;
+}
+function counterBill() {
+  return taxBreakup(counterCart.map(line => ({ ...line, gst: product(line.productId).gst })), { gstEnabled: counterGst });
+}
+function drawCounterBill() {
+  const box = document.getElementById('counter-bill');
+  if (!box) return;
+  const bill = counterBill();
+  const people = data.customers.filter(entry => entry.id !== walkInCustomerId);
+  const given = Number(counterGiven) || 0;
+  const lines = counterCart.map(line => `<tr><td><strong>${esc(product(line.productId).name)}</strong><div class="muted-cell">${money(line.price)}</div></td><td><input class="counter-qty" type="number" min="0" step="${product(line.productId).category === 'Services' ? 'any' : '1'}" value="${line.qty}" data-counter-qty="${esc(line.productId)}" aria-label="${esc(t('Quantity of {name}', { name: product(line.productId).name }))}"></td><td class="money-cell">${money(line.qty * line.price - line.discount)}</td><td><button class="row-action" type="button" data-counter-remove="${esc(line.productId)}" aria-label="${esc(t('Remove {name}', { name: product(line.productId).name }))}">${icons.close}</button></td></tr>`).join('');
+  const gst = bill.total - bill.taxable;
+  box.innerHTML = `<div class="panel-head"><div class="panel-title">${esc(t('Bill · {count} items', { count: cartCount(counterCart) }))}</div>${counterCart.length ? `<button class="button secondary small-button" type="button" data-action="counter-clear">${t('Clear')}</button>` : ''}</div>${counterCart.length ? `<div class="table-scroll"><table class="counter-lines"><tbody>${lines}</tbody></table></div>` : `<div class="empty">${t('Scan or tap items to add them to the bill.')}</div>`}<div class="invoice-total counter-total">${gst ? `<div><span>${t('Taxable value')}</span><strong>${money(bill.taxable)}</strong></div><div><span>${t('GST (product rates)')}</span><strong>${money(gst)}</strong></div>` : ''}<div class="grand"><span>${t('Total')}</span><strong>${money(bill.total)}</strong></div></div><div class="form-grid"><div class="field full"><label for="counter-customer">${t('Customer')}</label><select id="counter-customer"><option value="${walkInCustomerId}">${t('Walk-in customer')}</option>${people.map(entry => `<option value="${esc(entry.id)}" ${entry.id === counterCustomer ? 'selected' : ''}>${esc(entry.name)} · ${esc(entry.phone)}</option>`).join('')}</select></div><div class="field full"><label>${t('Paid by')}</label><div class="method-chips">${counterMethods.map(method => `<label class="trade-check"><input type="radio" name="counter-method" value="${method}" ${counterMethod === method ? 'checked' : ''}> <span>${t(method === 'Credit' ? 'On credit (pay later)' : method)}</span></label>`).join('')}</div></div>${counterMethod === 'Cash' ? `<div class="field"><label for="counter-given">${t('Cash received (₹)')}</label><input id="counter-given" type="number" min="0" step="any" value="${esc(counterGiven)}"></div><div class="field"><label>${t('Change to give')}</label><strong class="counter-change" id="counter-change">${money(changeDue(bill.total, given))}</strong></div>` : ''}<div class="field full"><label class="price-toggle"><input type="checkbox" id="counter-gst" ${counterGst ? 'checked' : ''} ${organization?.gstin ? '' : 'disabled'}> ${t('Apply GST at each product’s rate')}</label></div></div><div class="counter-actions"><button class="button secondary" type="button" data-action="counter-save" ${counterCart.length ? '' : 'disabled'}>${t('Save bill')}</button><button class="button" type="button" data-action="counter-print" ${counterCart.length ? '' : 'disabled'}>${t('Save & print')}</button></div>`;
+}
+function counterAdd(id) {
+  const item = data.products.find(entry => entry.id === id);
+  if (!item) return;
+  counterCart = addToCart(counterCart, id, price(item, 'customer'));
+  drawCounterBill();
+}
+function counterScan(input) {
+  const code = input.value.trim();
+  if (!code) return;
+  const found = productByCode(data.products, code);
+  const matches = found ? [found] : searchProducts(counterProducts(), code, {}, 2);
+  if (found || matches.length === 1) {
+    counterAdd((found || matches[0]).id);
+    input.value = ''; counterSearch = ''; drawCounterTiles();
+    toast(t('{name} added', { name: (found || matches[0]).name }));
+    return;
+  }
+  // A barcode that is not on any product yet: link it to one, so the next scan finds it.
+  if (/^[0-9A-Za-z-]{6,}$/.test(code) && !matches.length) openLinkBarcode(code);
+}
+function openLinkBarcode(code) {
+  if (planBlocked()) return;
+  const unlinked = data.products.filter(item => !item.barcode).sort((a, b) => a.name.localeCompare(b.name));
+  if (!unlinked.length) { toast(t('No product has barcode {code}.', { code })); return; }
+  showModal(t('New barcode'), t('No product has barcode {code}. Choose the product it is on; next time the scan adds it.', { code }), `<div class="form-grid"><div class="field full"><label for="link-product">${t('Product')}</label><select id="link-product" name="productId">${unlinked.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}</select></div></div>`, t('Link & add to bill'), async values => {
+    const item = data.products.find(entry => entry.id === String(values.get('productId')));
+    if (!item) return;
+    await save('products', [{ ...item, barcode: cleanCode(code) }]);
+    item.barcode = cleanCode(code);
+    closeModal();
+    counterSearch = '';
+    renderCounter();
+    counterAdd(item.id);
+    toast(t('Barcode linked to {name}', { name: item.name }));
+  });
+}
+async function saveCounterBill(print) {
+  if (!counterCart.length || planBlocked()) return;
+  const short = shortStock(counterCart, data.products);
+  if (short.length) { const item = product(short[0].productId); toast(t('Only {stock} of {name} in stock. Add the stock in Purchases first.', { stock: item.stock, name: item.name })); return; }
+  if (counterMethod === 'Credit' && counterCustomer === walkInCustomerId) { toast(t('Choose the customer for a bill on credit.')); return; }
+  const button = document.querySelector(`[data-action="${print ? 'counter-print' : 'counter-save'}"]`);
+  if (button) button.disabled = true;
+  try {
+    const today = isoToday();
+    if (counterCustomer === walkInCustomerId) await ensureWalkInCustomer(supabaseClient, profile, data.customers);
+    const total = counterBill().total;
+    const invoiceId = await createSalesDocument(supabaseClient, { type: 'Invoice', customerId: counterCustomer, date: today, due: today, items: counterCart.map(line => ({ ...line, section: '' })), gst: counterGst });
+    if (invoiceId && counterMethod !== 'Credit') await recordPayment(supabaseClient, { id: newId('PAY'), documentId: invoiceId, amount: total, date: today, method: counterMethod, note: t('Paid at the counter'), settles: true });
+    data = await loadWorkspace(supabaseClient, profile);
+    counterCart = []; counterGiven = ''; counterSearch = ''; counterCustomer = walkInCustomerId; counterMethod = 'Cash';
+    renderCounter();
+    toast(t('Bill {id} saved', { id: invoiceId || '' }));
+    if (print && invoiceId) printDocument(String(invoiceId));
+  } catch (error) {
+    if (button) button.disabled = false;
+    toast(errorMessage(error, t('Save failed. Try again.')));
+  }
+}
 // Trips (travels, tours and cabs): today's trips to start and vehicles due back, every trip by
 // month, vehicles with the dates their papers run out, drivers with their licence and bata, and
 // tour packages. Finishing a trip bills it (per km, per day, fixed fare or per person) with the
@@ -2045,8 +2145,9 @@ function openProductForm() {
   if (profile.role !== 'owner') { toast(t('Only the owner can change catalogue items')); return; }
   if (planBlocked()) return;
   const categories = productCategories;
-  showModal(t('Add catalogue item'), t('Set customer, technician and shop pricing'), `<div class="form-grid"><div class="field full"><label for="catalog-pick">${t('Choose from catalogue')}</label><input id="catalog-pick" list="catalog-items" autocomplete="off" placeholder="${esc(t('Search model or part, e.g. split AC, Kent Grand, compressor'))}"><datalist id="catalog-items">${catalog.map(item => `<option value="${esc(item.name)}" label="${esc(t(groupLabel(item)))}"></option>`).join('')}</datalist><small>${t('Fills in the name, HSN and GST. Not listed? Type your own product below.')}</small></div><div class="field"><label for="name">${t('Product name *')}</label><input id="name" name="name" required></div><div class="field"><label for="category">${t('Category')}</label><select id="category" name="category">${categories.map(category => `<option value="${category}">${t(category)}</option>`).join('')}</select></div><div class="field full"><label for="description">${t('Description')}</label><input id="description" name="description"></div><div class="field"><label for="hsn">${t('HSN / SAC code (needed for GST invoices)')}</label><input id="hsn" name="hsn" maxlength="8" inputmode="numeric" placeholder="${esc(t('e.g. 8421'))}"></div><div class="field"><label for="unit">${t('Unit')}</label><select id="unit" name="unit">${productUnits.map(unit => `<option>${unit}</option>`).join('')}</select></div><div class="field"><label for="customer">${t('Customer price (₹)')}</label><input id="customer" name="customer" type="number" min="0" step="any" required></div><div class="field"><label for="technician">${t('Technician price (₹)')}</label><input id="technician" name="technician" type="number" min="0" step="any" required></div><div class="field"><label for="shop">${t('Shop price (₹)')}</label><input id="shop" name="shop" type="number" min="0" step="any" required></div><div class="field" id="stock-field"><label for="stock">${t('Stock quantity')}</label><input id="stock" name="stock" type="number" min="0" step="any" value="0"></div><div class="field"><label for="gst">${t('GST rate (%)')}</label><input id="gst" name="gst" type="number" min="0" max="100" value="18"></div><div class="field full"><label for="photo">${t('Photo (optional)')}</label><input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>${t('Without a photo, the product shows an icon for its type.')}</small></div></div>`, t('Add product'), async form => {
+  showModal(t('Add catalogue item'), t('Set customer, technician and shop pricing'), `<div class="form-grid"><div class="field full"><label for="catalog-pick">${t('Choose from catalogue')}</label><input id="catalog-pick" list="catalog-items" autocomplete="off" placeholder="${esc(t('Search model or part, e.g. split AC, Kent Grand, compressor'))}"><datalist id="catalog-items">${catalog.map(item => `<option value="${esc(item.name)}" label="${esc(t(groupLabel(item)))}"></option>`).join('')}</datalist><small>${t('Fills in the name, HSN and GST. Not listed? Type your own product below.')}</small></div><div class="field"><label for="name">${t('Product name *')}</label><input id="name" name="name" required></div><div class="field"><label for="category">${t('Category')}</label><select id="category" name="category">${categories.map(category => `<option value="${category}">${t(category)}</option>`).join('')}</select></div><div class="field full"><label for="description">${t('Description')}</label><input id="description" name="description"></div><div class="field"><label for="barcode">${t('Barcode')}</label><input id="barcode" name="barcode" maxlength="64" autocomplete="off" placeholder="${esc(t('Scan or type the code on the pack'))}"></div><div class="field"><label for="hsn">${t('HSN / SAC code (needed for GST invoices)')}</label><input id="hsn" name="hsn" maxlength="8" inputmode="numeric" placeholder="${esc(t('e.g. 8421'))}"></div><div class="field"><label for="unit">${t('Unit')}</label><select id="unit" name="unit">${productUnits.map(unit => `<option>${unit}</option>`).join('')}</select></div><div class="field"><label for="customer">${t('Customer price (₹)')}</label><input id="customer" name="customer" type="number" min="0" step="any" required></div><div class="field"><label for="technician">${t('Technician price (₹)')}</label><input id="technician" name="technician" type="number" min="0" step="any" required></div><div class="field"><label for="shop">${t('Shop price (₹)')}</label><input id="shop" name="shop" type="number" min="0" step="any" required></div><div class="field" id="stock-field"><label for="stock">${t('Stock quantity')}</label><input id="stock" name="stock" type="number" min="0" step="any" value="0"></div><div class="field"><label for="gst">${t('GST rate (%)')}</label><input id="gst" name="gst" type="number" min="0" max="100" value="18"></div><div class="field full"><label for="photo">${t('Photo (optional)')}</label><input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>${t('Without a photo, the product shows an icon for its type.')}</small></div></div>`, t('Add product'), async form => {
     const { photo, ...value } = Object.fromEntries(form.entries());
+    if (value.barcode && productByCode(data.products.filter(item => item.barcode), String(value.barcode))) { toast(t('Another product already has this barcode.')); return; }
     const id = `P-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const image = photo && photo.size ? await uploadProductImage(supabaseClient, organization.id, id, await resizePhoto(photo)) : '';
     const item = { ...value, id, image, customer: Number(value.customer), technician: Number(value.technician), shop: Number(value.shop), stock: isService(value) ? 0 : Number(value.stock), gst: Number(value.gst) };
@@ -2310,6 +2411,13 @@ document.addEventListener('click', event => {
   if (action === 'new-booking') openBookingForm();
   if (action === 'export-register') exportRegister();
   if (action === 'new-trip') openTripForm();
+  const counterAddId = event.target.closest('[data-counter-add]')?.dataset.counterAdd;
+  if (counterAddId) { counterAdd(counterAddId); document.getElementById('counter-scan')?.focus(); }
+  const counterRemove = event.target.closest('[data-counter-remove]')?.dataset.counterRemove;
+  if (counterRemove) { counterCart = setCartQty(counterCart, counterRemove, 0); drawCounterBill(); }
+  if (action === 'counter-clear') { counterCart = []; counterGiven = ''; drawCounterBill(); }
+  if (action === 'counter-save') saveCounterBill(false);
+  if (action === 'counter-print') saveCounterBill(true);
   if (action === 'new-vehicle') openVehicleForm();
   if (action === 'new-driver') openDriverForm();
   if (action === 'new-package') openPackageForm();
@@ -2436,8 +2544,21 @@ document.addEventListener('change', event => {
   if (roomSelect) setRoomStatus(roomSelect.dataset.roomStatus, roomSelect.value, roomSelect);
   if (event.target.id === 'stay-month') { stayMonth = event.target.value; renderStays(); }
   if (event.target.id === 'travel-month') { travelMonth = event.target.value; renderTravel(); }
+  const counterQty = event.target.closest('[data-counter-qty]');
+  if (counterQty) { counterCart = setCartQty(counterCart, counterQty.dataset.counterQty, Number(counterQty.value)); drawCounterBill(); }
+  if (event.target.name === 'counter-method') { counterMethod = event.target.value; drawCounterBill(); }
+  if (event.target.id === 'counter-customer') counterCustomer = event.target.value;
+  if (event.target.id === 'counter-gst') { counterGst = event.target.checked; drawCounterBill(); }
   const vehicleSelect = event.target.closest('[data-vehicle-status]');
   if (vehicleSelect) setVehicleStatus(vehicleSelect.dataset.vehicleStatus, vehicleSelect.value, vehicleSelect);
+});
+// The counter's scan box: typing searches; Enter (which barcode scanners send) adds the item.
+document.addEventListener('input', event => {
+  if (event.target.id === 'counter-scan') { counterSearch = event.target.value; drawCounterTiles(); }
+  if (event.target.id === 'counter-given') { counterGiven = event.target.value; const change = document.getElementById('counter-change'); if (change) change.textContent = money(changeDue(counterBill().total, Number(counterGiven) || 0)); }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.id === 'counter-scan') { event.preventDefault(); counterScan(event.target); }
 });
 document.addEventListener('change', async event => {
   const select = event.target.closest('[data-doc-status]');

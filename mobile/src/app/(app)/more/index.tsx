@@ -7,16 +7,17 @@ import { Brand, Button, colors, Screen } from '@/components/ui';
 import { msg, t } from '@/lib/i18n';
 import { usePlatformAdmin } from '@/lib/productImages';
 import { useSession } from '@/lib/session';
-import { labourTrades, stayTrades, supportLink, travelTrades } from '@/lib/shared';
+import { hasCounter, labourTrades, stayTrades, supportLink, travelTrades } from '@/lib/shared';
 import { roleLabels } from '@/lib/types';
 
-type Item = { href?: Href; url?: () => string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean; waterOnly?: boolean; labourOnly?: boolean; staysOnly?: boolean; travelOnly?: boolean };
+type Item = { href?: Href; url?: () => string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; ownerOnly?: boolean; adminOnly?: boolean; waterOnly?: boolean; labourOnly?: boolean; staysOnly?: boolean; travelOnly?: boolean; counterOnly?: boolean };
 // Labels and notes are English, shown with t().
 const items: Item[] = [
   { href: '/more/account', label: msg('My account'), note: msg('Plan, other devices, delete account'), icon: 'person-circle-outline' },
   { href: '/more/business', label: msg('Business details'), note: msg('Printed as the seller on invoices'), icon: 'business-outline', ownerOnly: true },
   { href: '/more/report', label: msg('Business report'), note: msg('Sales, collections and best sellers by month'), icon: 'bar-chart-outline', ownerOnly: true },
   { href: '/more/deliveries', label: msg('Deliveries'), note: msg('Water cans each day, empties, monthly bills and deposits'), icon: 'car-outline', ownerOnly: true, waterOnly: true },
+  { href: '/more/counter', label: msg('Counter'), note: msg('Scan or tap items, take the payment and print the bill.'), icon: 'barcode-outline', ownerOnly: true, counterOnly: true },
   { href: '/more/stays', label: msg('Rooms'), note: msg('Bookings, the room calendar, the guest register and housekeeping.'), icon: 'bed-outline', ownerOnly: true, staysOnly: true },
   { href: '/more/travel', label: msg('Trips'), note: msg('Trip bookings, vehicles and drivers, tour packages and papers due.'), icon: 'bus-outline', ownerOnly: true, travelOnly: true },
   { href: '/more/projects', label: msg('Projects'), note: msg('Each site’s stages, dates and stage payments'), icon: 'git-commit-outline', ownerOnly: true, labourOnly: true },
@@ -54,7 +55,7 @@ export default function More() {
         <Text style={local.note}>{organization?.name}</Text>
       </View>
       <View style={local.list}>
-        {items.filter(item => (owner || !item.ownerOnly) && (admin || !item.adminOnly) && (!item.waterOnly || (organization?.business_types || []).includes('water')) && (!item.labourOnly || (organization?.business_types || []).some(type => labourTrades.includes(type))) && (!item.staysOnly || (organization?.business_types || []).some(type => stayTrades.includes(type))) && (!item.travelOnly || (organization?.business_types || []).some(type => travelTrades.includes(type)))).map(item => (
+        {items.filter(item => (owner || !item.ownerOnly) && (admin || !item.adminOnly) && (!item.waterOnly || (organization?.business_types || []).includes('water')) && (!item.labourOnly || (organization?.business_types || []).some(type => labourTrades.includes(type))) && (!item.staysOnly || (organization?.business_types || []).some(type => stayTrades.includes(type))) && (!item.travelOnly || (organization?.business_types || []).some(type => travelTrades.includes(type))) && (!item.counterOnly || hasCounter(organization?.business_types || []))).map(item => (
           <Pressable key={item.label} style={local.item} accessibilityRole="button" onPress={() => { if (item.url) Linking.openURL(item.url()); else if (item.href) router.push(item.href); }}>
             <Ionicons name={item.icon} size={24} color={colors.teal} />
             <View style={{ flex: 1 }}>
